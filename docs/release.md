@@ -4,8 +4,7 @@ A template release is a tag `vN.N.N` on `main`. Every project made from the temp
 `copier update`. A fault in a CI job shows only when the job runs on a real project, so a release runs every
 scheduled and by-hand job on the canary projects first. The tag follows only a green canary run.
 
-The canaries are in `scripts/canary.list`: one OneDev project that uses npm and uv, one OneDev Python project and one
-GitHub project.
+The canaries are in `scripts/canary.list`: Calendar Forge and Tend, on OneDev. A canary that must not be named in this repo goes in a private file: `CANARY_LIST=<file>` replaces the list for `canary.sh`.
 
 ## Steps
 
@@ -22,7 +21,17 @@ GitHub project.
    step 2. A pass record names one commit: a fix needs a new run.
 5. **Tag.** `scripts/release.sh <version> <sha>` is a dry run. With `--apply` it makes the annotated tag and pushes it.
    It refuses without the pass record for that `<sha>`, or when `<sha>` is not on `origin/main`.
-6. **Roll out** to every project (below).
+6. **Mirror.** The tag starts the OneDev job `Publish mirror`. It runs `scripts/publish-mirror.sh --apply`, which adds one
+   snapshot commit for the tag to the public mirror (`github.com/komputa-io/komputa-practice`, the URL that every
+   project's `_src_path` names) and pushes `main` and the tag. A snapshot holds only the paths in `.mirror-paths`, never
+   `app/`. The script publishes only tags on `origin/main`. It refuses, and pushes nothing, on a path outside the list, a scrub-check
+   hit, an empty denylist, a gitlink or a binary blob that `.mirror-binaries` does not list. A new or changed image needs a
+   line there (`<blob sha> <path>`), added by a person who has looked at it.
+   Read the job's log before you roll out: a project's `copier update` needs the tag on the mirror. The job's secrets are
+   `MIRROR_DEPLOY_KEY` (an SSH key, write deploy key on the mirror repo only) and `SCRUB_DENYLIST`. By hand, in a clone
+   with every tag: `scripts/publish-mirror.sh <mirror>` is a dry run that lists each snapshot's files; add `--apply`
+   to push.
+7. **Roll out** to every project (below).
 
 A bare `git tag` skips the canary check. Use `scripts/release.sh`.
 
@@ -59,7 +68,8 @@ For each project, in the list's order:
    high-priority issue (OneDev `Priority=Major`, GitHub label `priority: high`) with a table of package, id, installed
    version and fixed versions; add each finding to `.trivyignore.yaml` with a statement that names the issue and an
    expiry date; run the gate again.
-7. When the gate fails on the project's own code for another reason, fix it only if the fix is small and safe (a format
+7. **C901 baseline.** When the gate fails on C901 (a function over complexity 15) and nothing else, run `uvx ruff check <python dir> --select C901 --add-noqa` and commit it on its own, with the count in the PR text. It marks each function that is over the limit today with `# noqa: C901`; a new one fails the gate. Do not refactor in the rollout PR. The debt is paid back in the project's own sessions.
+   When the gate fails on the project's own code for another reason, fix it only if the fix is small and safe (a format
    or a lint rule). Otherwise skip the project and report it. Never weaken or delete a test, never turn a check off.
 8. Commit, push, open the PR. Wait for its CI in the background, in a command wrapped in `timeout`. Start the next
    project while it runs.

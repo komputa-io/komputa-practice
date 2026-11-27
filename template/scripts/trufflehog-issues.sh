@@ -52,7 +52,7 @@ total=$(jq length <<<"$plan")
 body_of() { # one finding on stdin: the issue text, never the value
   jq -r '"<!-- trufflehog: \(.fp) -->\n**TruffleHog found a live secret in the git history** (\(.detector); TruffleHog tested it with the provider and it works).\n\n"
     + "- File: `\(.file):\(.line)`\n- Commit: `\(.commit)`\n- Value: [redacted: it is never written to an issue or a log]\n\n"
-    + "**What to do.** Revoke or rotate the credential first: it works now, and anyone with the repository can use it. Then remove it from the code. Rewriting history is optional once it is revoked. Closing this issue does not revoke it."'
+    + "**What to do.** Revoke or rotate the credential first: it works now, and anyone with the repository can use it. Then remove it from the code. Rewriting history is optional once it is revoked. Closing this issue does not revoke it.\n\nEstimate: S (S–M). Basis: a revoke, a rotate and a removal; usually under a day."'
 }
 title_of() { jq -r '"Live \(.detector) secret in \(.file):\(.line) (\(.fp[:8]))"'; }
 leaks() { # 0 when TEXT (arg 2) holds any secret of the finding (arg 1)

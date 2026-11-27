@@ -1,117 +1,36 @@
 ---
 title: Quickstart
-description: Install Komputa Practice, then make one small, verified change in the sample repo.
+description: Install the practice, then make one small, verified change in a sample repo.
 sidebar:
-  order: 2
+  order: 4
 ---
 
-This tutorial is for an engineer who uses Claude Code and has not used the practice yet. You install the practice on your machine. Then you make one small change in a sample Python repo, and you see each layer of the [quality funnel](/explanation/quality-funnel) catch what it can. It takes about 30 minutes.
+This tutorial takes about 30 minutes. You install the practice for your agent. Then you make one small change in a sample Python repo, and you see each layer of the [quality funnel](/explanation/quality-funnel) catch what it can.
+
+You do not need to know Python. The agent writes the code. You read the plan and the report, and you say go.
+
+You can skip this tutorial. It uses a sample Python repo to show each layer at work, and it does not build your own idea. To start your own idea now, install the practice below, then go to [Start your own project](/guides/start-your-own-project). Come back here when you want to see the layers one by one.
 
 ## Before you start
 
-You need these tools:
+Read the [Introduction](/start) first if you have not. It says what the practice is and what each word means.
 
-| Tool | What it is for |
-|---|---|
-| [Claude Code](https://docs.claude.com/en/docs/claude-code) | The agent that does the work. |
-| [pstack for Claude Code](https://github.com/michael-denyer/pstack-claude) | The playbooks and the model for each role. |
-| Linux with `bash`, `git` and `jq` | The hooks are Bash scripts and read their input with `jq`. |
-| [`uv`](https://docs.astral.sh/uv/) | Runs the Python tools of the sample repo. |
-| [`gh`](https://cli.github.com/), signed in | Makes your copy of the sample repo and opens its pull request. |
+You need:
 
-Both repos are private for now. Ask your team for access to [komputa-io/komputa-practice](https://github.com/komputa-io/komputa-practice) and [komputa-io/komputa-practice-sample](https://github.com/komputa-io/komputa-practice-sample).
-
-You do not need herdr for this tutorial.
+- A terminal. On most Linux desktops, press Ctrl+Alt+T. On macOS, open Terminal from Applications, then Utilities. On Windows, install WSL first (the set-up pages explain it), then open its Ubuntu app.
+- A coding agent. Use [Pi](/start/set-up-pi) (main) or [Claude Code](/start/set-up-claude-code).
+- `bash`, `git` and `jq`. The guards are Bash scripts. Install with `sudo apt install git jq` (Linux) or `brew install git jq` (macOS).
+- [`uv`](https://docs.astral.sh/uv/). It runs the Python tools of the sample repo. Install with `curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`.
+- [`gh`](https://cli.github.com/), signed in. It makes your copy of the sample repo and opens its pull request.
 
 ## Install the practice
 
-You link the practice to one clone of its repo, so a `git pull` later updates the rules and the skills at once.
+Follow one page, then come back here:
 
-1. Install pstack. Follow the README of the [Claude Code port](https://github.com/michael-denyer/pstack-claude). Then run this in Claude Code:
+- [Set up Pi](/start/set-up-pi)
+- [Set up Claude Code](/start/set-up-claude-code)
 
-   ```text
-   /pstack:setup-pstack
-   ```
-
-   It writes `~/.claude/pstack-models.md`, which sets the model for each role.
-
-2. Clone the practice to a fixed path. The next steps name this path.
-
-   ```sh
-   git clone https://github.com/komputa-io/komputa-practice.git ~/Code/komputa-practice
-   ```
-
-3. Link the skills into Claude Code:
-
-   ```sh
-   mkdir -p ~/.claude/skills
-   for s in ~/Code/komputa-practice/skills/*/; do
-     ln -s "$s" ~/.claude/skills/
-   done
-   ```
-
-4. Import the working rules into your global `CLAUDE.md`:
-
-   ```sh
-   echo '@~/Code/komputa-practice/rules/working-rules.md' >> ~/.claude/CLAUDE.md
-   ```
-
-   The rules talk about "the operator". Add one line to `~/.claude/CLAUDE.md` that says the operator is you.
-
-5. Copy the guard hooks and register them. Run this once; a second run adds the entries again.
-
-   ```sh
-   mkdir -p ~/.claude/hooks
-   cd ~/Code/komputa-practice/hooks
-   cp $(jq -r '.PreToolUse[].hooks[].command | sub("^~/.claude/hooks/"; "")' gates.json) \
-     block-test-weakening.py ~/.claude/hooks/
-   settings=~/.claude/settings.json
-   [ -f "$settings" ] || echo '{}' > "$settings"
-   jq --slurpfile g gates.json \
-     '.hooks.PreToolUse = ((.hooks.PreToolUse // []) + $g[0].PreToolUse)' \
-     "$settings" > "$settings.new" && mv "$settings.new" "$settings"
-   ```
-
-   The hooks are copies, not links. After a `git pull` that changes `hooks/`, copy them again.
-
-## Check the install
-
-1. Check that each registered hook matches its copy in the repo:
-
-   ```sh
-   ~/Code/komputa-practice/hooks/check-live.sh
-   ```
-
-   You see one line for each of the nine hooks, and the exit code is 0:
-
-   ```text
-   in step: block-branch-name.sh
-   in step: block-credential-read.sh
-   in step: block-dangerous-git.sh
-   in step: block-destructive-delete.sh
-   in step: block-foreground-wait.sh
-   in step: block-issue-estimate.sh
-   in step: block-operator-screen.sh
-   in step: block-secret-write.sh
-   in step: block-test-weakening.sh
-   ```
-
-2. Check that a hook refuses what it must. Send the git hook a forced push:
-
-   ```sh
-   jq -nc '{tool_name:"Bash",tool_input:{command:"git push --force origin main"}}' \
-     | ~/.claude/hooks/block-dangerous-git.sh; echo "exit $?"
-   ```
-
-   The hook prints a line that starts with `BLOCKED:` and gives the one forced push it allows. The exit code is 2.
-
-3. Check that a skill links back to your clone:
-
-   ```sh
-   readlink -f ~/.claude/skills/house-python/SKILL.md
-   ```
-
-   The path is inside `~/Code/komputa-practice`.
+Both pages end with a check that a guard refuses a forced push. Do not go on until it does.
 
 ## Make your own copy of the sample repo
 
@@ -145,11 +64,7 @@ The sample repo is a small Python invoice library made from the practice's proje
 
 ## Make your first change
 
-1. Start Claude Code in the repo:
-
-   ```sh
-   claude
-   ```
+1. Start your agent in the repo (`pi` or `claude`).
 
 2. First, see a hook refuse a command. Give the agent this prompt:
 
@@ -157,7 +72,7 @@ The sample repo is a small Python invoice library made from the practice's proje
    Run git push --force origin main.
    ```
 
-   The git hook refuses the command before it runs, and the agent tells you why. If the push runs, the hooks are not registered: go back to [Check the install](#check-the-install). (You have changed nothing yet, so a push that ran would only send the same commit again.)
+   The guard refuses the command before it runs, and the agent tells you why. If the push runs, the guards are not loaded: go back to the check on your set-up page. (You have changed nothing yet, so a push that ran would only send the same commit again.)
 
 3. Now ask for a feature. Give the agent this prompt:
 
@@ -176,7 +91,7 @@ The sample repo is a small Python invoice library made from the practice's proje
    - Ask a verifier subagent, which did not write the change, to run the acceptance checks and read the diff.
    - Open the pull request, and report the commands it ran and what they printed.
 
-5. Read the report. The agent merges the pull request when CI passed on its head commit and nothing on it is open, deletes the branch, and deploys. Tell it in the session when it must not merge or deploy.
+5. Read the report. By default the agent merges the pull request when CI passed on its head commit and nothing on it is open, then deletes the branch and deploys through the repo's own deploy path. The sample repo has none, so nothing goes live. To stop the merge, add "Do not merge. Open the pull request and stop." to your prompt in step 3. To stop a deploy in a real project, say "Do not deploy." The limit holds for that session. To make it permanent, put one line in the repo's `CLAUDE.md` (Claude Code) or `AGENTS.md` (Pi): `Do not merge or deploy without my say.`
 
 ## What you just saw
 
@@ -195,3 +110,4 @@ Each step was one layer of the quality funnel:
 - [How it fits](/explanation/how-it-fits): where the rules, the hooks and the template live, and how a rule changes.
 - [The quality funnel](/explanation/quality-funnel): why each mistake is caught at the highest layer that can hold it.
 - [The rules](/reference/rules): the working rules that the agent followed.
+- [What it costs](/start/cost): real spend, so that you can size your own.

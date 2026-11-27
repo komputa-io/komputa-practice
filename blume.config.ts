@@ -30,6 +30,7 @@ export default defineConfig({
       { label: "Get started", path: "/start", icon: "rocket" },
       { label: "Guides", path: "/guides", icon: "map" },
       { label: "Explanation", path: "/explanation", icon: "lightbulb" },
+      { label: "Conventions", path: "/conventions", icon: "tag" },
       { label: "Reference", path: "/reference", icon: "book-open" },
     ],
   },
@@ -44,8 +45,12 @@ export default defineConfig({
         "Search these docs before you invent a script, hook or rule of Komputa Practice. The Hooks page lists each hook header; the Skills and Template questions pages list each skill and each template question.",
     },
   },
-  // /reference/scripts held the hooks page until it was renamed.
-  redirects: [{ from: "/reference/scripts", to: "/reference/hooks", status: 301 }],
+  // /reference/scripts held the hooks page until it was renamed. The versioning and forge vocabulary pages moved to /conventions.
+  redirects: [
+    { from: "/reference/scripts", to: "/reference/hooks", status: 301 },
+    { from: "/reference/versioning", to: "/conventions/versioning", status: 301 },
+    { from: "/reference/forge-vocabulary", to: "/conventions/forge-vocabulary", status: 301 },
+  ],
   ai: { openInChat: false },
   // DOCS_TARGET=cloudflare builds the Worker that .github/workflows/docs-deploy.yml deploys to
   // docs.komputa.io. Every other build, docs:smoke's included, is the Node server.

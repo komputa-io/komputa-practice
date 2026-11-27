@@ -30,10 +30,10 @@ skillshare sync -g
 
 After each `git pull` of the practice:
 
-1. When `hooks/` changed, copy the hooks again (the copy step in the [Quickstart](/start/quickstart#install-the-practice)), then check them:
+1. When `gates/` changed, copy the hooks again (the copy step in the [Quickstart](/start/quickstart#install-the-practice)), then check them:
 
    ```sh
-   ~/Code/komputa-practice/hooks/check-live.sh
+   ~/Code/komputa-practice/gates/check-live.sh
    ```
 
    A line that starts with `differs:` names a hook to copy again, after you read its change.
@@ -41,6 +41,8 @@ After each `git pull` of the practice:
 2. With copies, also copy the skills again, and paste the rules again when `rules/` changed.
 
 ## Set up a team
+
+For what is and is not known about a team, read [Use it in a team](/guides/team).
 
 - Clone the practice to the same path on each machine, so the import line is the same everywhere.
 - Keep one environment file for each organisation, outside any repo. Each repo takes its shared answers from it.
@@ -69,6 +71,8 @@ The practice repo may go to a client, so every commit and push runs the scrub ch
    CI reads the denylist from the `SCRUB_DENYLIST` repository secret (one item per line). When the secret is not set, the job warns that it checked the patterns only.
 
 ## Remove the practice
+
+Run `scripts/install.sh --agent <pi|claude> --uninstall` for a dry run, then again with `--apply`. It does steps 1 to 3 below. Do them by hand if you installed another way.
 
 1. Remove the skill links or copies from `~/.claude/skills/`.
 2. Remove the import line from `~/.claude/CLAUDE.md`.

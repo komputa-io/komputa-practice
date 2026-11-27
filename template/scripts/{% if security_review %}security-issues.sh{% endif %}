@@ -44,7 +44,7 @@ total=$(jq '.findings | length' "$findings")
 body_of() { # one finding on stdin
   jq -r 'def clean: tostring | gsub("<!--|-->|`|@"; "");
     "<!-- security-review: \(.fingerprint) -->\n```text\n\(.body | clean)\n```\n\n- Tool: \(.tool | clean)\n- Severity (the tool'"'"'s own): \(.severity | clean)\n- Where: `\(.location | clean)`\n\n"
-    + "Rank it on the threat model before you act: a tool'"'"'s severity is a first guess. Close the issue when it is fixed or judged not exploitable, and say why.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"'
+    + "Rank it on the threat model before you act: a tool'"'"'s severity is a first guess. Close the issue when it is fixed or judged not exploitable, and say why.\n\nEstimate: M (S–L). Basis: a finding to rank, then a fix of unknown size.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"'
 }
 title_of() { jq -r '"Security review: \(.title[:90]) (\(.fingerprint[:8]))"'; }
 

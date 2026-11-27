@@ -3,7 +3,7 @@
 //   node scripts/docs-prepare.mjs
 // .site/ gets: the pages in site/, five repo files with a title added (docs/model-selection.md,
 // docs/context-economics.md, rules/working-rules.md, rules/leadonly-rules.md, archive/README.md)
-// and four generated reference pages: the hooks (from their header comments), the
+// the playbook pages (from process/playbooks.toml) and four generated reference pages: the gates (from their header comments), the
 // skills (from each SKILL.md front matter), the template questions (from copier.yml) and the
 // changes (from git: it needs the full history and the tags).
 // Nothing else in the repo is published.
@@ -20,7 +20,7 @@ const IMPORTED = [
   ["docs/context-economics.md", "explanation/context-economics.md", "Context economics", "Where the tokens go when agents run as workers."],
   ["rules/working-rules.md", "reference/rules.md", "The rules", "The working rules, and what holds each one."],
   ["rules/leadonly-rules.md", "reference/lead-rules.md", "Lead-only rules", "The extra rules for a lead that starts workers."],
-  ["archive/README.md", "explanation/archive.md", "The archive", "What the practice no longer runs, and why."],
+  ["archive/README.md", "reference/archive.md", "The archive", "What the practice no longer runs, and why."],
 ];
 
 rmSync(OUT, { recursive: true, force: true });
@@ -45,7 +45,12 @@ for (const name of readdirSync("docs")) {
   if (name.endsWith(".png")) cpSync(join("docs", name), join(FIGURES, name));
 }
 
-execFileSync("bash", ["scripts/docs-reference.sh", join(OUT, "reference", "hooks.md")], { stdio: "inherit" });
+execFileSync("bash", ["scripts/docs-reference.sh", join(OUT, "reference", "gates.md")], { stdio: "inherit" });
+// The process playbooks: one guide page for each scenario in process/playbooks.toml.
+execFileSync("python3", ["scripts/playbooks.py", "pages", join(OUT, "guides", "playbooks")], { stdio: "inherit" });
+
+execFileSync("python3", ["scripts/playbooks.py", "skills", join(OUT, "reference", "playbook-skills.md")], { stdio: "inherit" });
+const playbookUse = JSON.parse(execFileSync("python3", ["scripts/playbooks.py", "usage"], { encoding: "utf8" }));
 
 const GENERATED = "This page is generated. Do not edit it: change the source it names, and the next build changes this page.";
 
@@ -65,7 +70,8 @@ const skills = readdirSync("skills", { withFileTypes: true })
   .map((source) => {
     const text = readFileSync(source, "utf8");
     const name = frontMatter(text, "name", source);
-    return `### \`${name}\`\n\nSource: \`${source}\`\n\n${frontMatter(text, "description", source)}\n`;
+    const used = playbookUse[name] ? `Used in: ${playbookUse[name]}.\n` : "";
+    return `### \`${name}\`\n\nSource: \`${source}\`\n\n${frontMatter(text, "description", source)}\n\n${used}`;
   });
 writeFileSync(
   join(OUT, "reference", "skills.md"),
@@ -131,8 +137,10 @@ writeFileSync(
   `---\ntitle: "Template questions"\ndescription: "Every question that copier copy asks, from copier.yml."\n---\n\n${GENERATED} The source is \`copier.yml\`.\n\nThe environment file answers \`vault_command\` and \`forge\` for every repo. A question with no default needs an answer: each one is a decision.\n\n| Question | What it asks | Default |\n|---|---|---|\n${rows.join("\n")}\n`,
 );
 // The changes: each pull request merged into main, newest first, under the version tag it shipped in. A pull request
-// reaches main as a merge commit ("Merge pull request #7 from …", "Merges PR #7 from …", its title in the body) or as
-// a squash commit ("Its title (#7)"). Other commits on main are not listed.
+// reaches main as a merge commit (GitHub: "Merge pull request #7 from …"; OneDev: "Merges PR #7 from …"; its title in
+// the body) or as a squash commit ("Its title (#7)", GitHub). Other commits on main are not listed. The two forges
+// number their pull requests apart, so a GitHub one reads "GitHub #7" and a OneDev one "#7". The page links to neither
+// forge: the GitHub repo is private.
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 if (git("rev-parse", "--is-shallow-repository") === "true") {
   throw new Error("the changes page needs the full history and the tags: check out with fetch-depth: 0");
@@ -144,10 +152,12 @@ function pulls(range) {
     .filter(Boolean)
     .flatMap((record) => {
       const [date, subject, body = ""] = record.split("\x1f");
-      const merged = /^Merges? (?:pull request|PR) #(\d+)/.exec(subject);
-      if (merged) return [{ date, number: merged[1], title: body.trim().split("\n")[0] || subject }];
+      const merged = /^Merges? (pull request|PR) #(\d+)/.exec(subject);
+      if (merged) {
+        return [{ date, number: `${merged[1] === "PR" ? "" : "GitHub "}#${merged[2]}`, title: body.trim().split("\n")[0] || subject }];
+      }
       const squashed = /^(.+) \(#(\d+)\)$/.exec(subject);
-      return squashed ? [{ date, number: squashed[2], title: squashed[1] }] : [];
+      return squashed ? [{ date, number: `GitHub #${squashed[2]}`, title: squashed[1] }] : [];
     });
 }
 const versions = [];
@@ -160,7 +170,7 @@ for (const tag of git("tag", "--list", "v*", "--sort=v:refname").split("\n").fil
 const unreleased = pulls(previous ? `${previous}..HEAD` : "HEAD");
 if (unreleased.length) versions.unshift({ heading: "Not released yet", items: unreleased });
 const changes = versions
-  .map((v) => `## ${v.heading}\n\n${v.items.map((p) => `- ${p.date} · #${p.number} ${p.title}`).join("\n") || "- No pull request."}\n`)
+  .map((v) => `## ${v.heading}\n\n${v.items.map((p) => `- ${p.date} · ${p.number} ${p.title}`).join("\n") || "- No pull request."}\n`)
   .join("\n");
 writeFileSync(
   join(OUT, "reference", "changes.md"),

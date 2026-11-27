@@ -1,0 +1,35 @@
+{
+  "//": "Seeded once by project-standards; the repo owns this file.",
+  "name": "{{ project_name }}",
+  "version": "0.1.0",
+  "description": {{ description | tojson }},
+  "private": true,
+  "type": "module",
+  "scripts": {
+{%- if nextjs %}
+    "dev": "next dev",
+    "build": "next build",
+{%- endif %}
+    "test": "vitest run"
+  },
+{%- if nextjs %}
+  "dependencies": {
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+{%- endif %}
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+{%- if nextjs %}
+    "@types/react": "^19.3.0",
+    "eslint-config-next": "^16.4.6",
+{%- endif %}
+    "@types/node": "^26.6.6",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.1"
+  }
+}

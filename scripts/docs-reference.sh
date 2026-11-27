@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Writes the hooks reference page from each hook's header comment.
+# Writes the gates reference page from each gate's header comment.
 #   scripts/docs-reference.sh [OUTPUT_FILE]
-# It reads hooks/*. A header is the run of comment
+# It reads gates/*. A header is the run of comment
 # lines right after the shebang line. The page says only what a header says.
-# The default output is .site/reference/hooks.md (the build folder, ignored
+# The default output is .site/reference/gates.md (the build folder, ignored
 # by git). Run `npm run docs:build` and the page is fresh.
 # Exit codes: 0 written, 1 a script has no header comment, 2 wrong arguments.
 set -Eeuo pipefail
@@ -15,7 +15,7 @@ trap 'printf "%s: line %d: %s exited %d\n" "${0##*/}" "$LINENO" "$BASH_COMMAND" 
   exit 2
 }
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-out=${1:-.site/reference/hooks.md}
+out=${1:-.site/reference/gates.md}
 mkdir -p -- "$(dirname -- "$out")"
 
 # header FILE: the comment block after the shebang, with "# " removed. A
@@ -68,10 +68,10 @@ section() {
 }
 
 {
-  printf -- '---\ntitle: Hooks reference\n'
-  printf 'description: Every hook, from its own header comment.\n---\n\n'
+  printf -- '---\ntitle: Gates reference\n'
+  printf 'description: Every gate, from its own header comment.\n---\n\n'
   printf 'This page is generated from the header comment of each script. '
   printf 'Do not edit it. Change the header, and the next build changes this page.\n\n'
-  section 'Hooks' hooks
+  section 'Gates' gates
 } >"$out"
 printf 'docs-reference: wrote %s\n' "$out"

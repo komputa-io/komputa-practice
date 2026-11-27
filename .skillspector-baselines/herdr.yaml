@@ -1,6 +1,9 @@
 # Findings of scripts/skill-scan.sh that were read and accepted. A new finding is not covered and fails the scan.
 version: 2
 rules:
+  - id: "LP3"
+    path: "SKILL.md"
+    reason: "Accepted: assets/compare-screens.sh runs curl once on a URL its caller names, only to refuse one that does not answer before it takes a screenshot. The skill runs in the session's own tool scope; an allowed-tools list would grant tools, not limit them."
   - id: "AS1"
     path: "SKILL.md"
     reason: "False positive: SKILL.md tells agents how to start an hc worker and where a worker takes its model. It gives the reader no instruction to widen its own access."

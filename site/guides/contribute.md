@@ -28,10 +28,10 @@ It finds the scripts and the tests from git, so a new one needs no edit to the c
 
 ## Add a hook
 
-1. Write `hooks/block-<name>.sh`. Its header comment, right after the shebang, says what it refuses and why. The [Hooks](/reference/hooks) page is built from that header.
-2. Write `hooks/block-<name>.test.sh` with hostile input: the commands that must be refused, and the ones that must pass.
-3. Add its entry, with `"onFailure": "block"`, to `hooks/gates.json`.
-4. Copy it to `~/.claude/hooks/`, register it, and run `hooks/check-live.sh`.
+1. Write `gates/block-<name>.sh`. Its header comment, right after the shebang, says what it refuses and why. The [Gates](/reference/gates) page is built from that header.
+2. Write `gates/block-<name>.test.sh` with hostile input: the commands that must be refused, and the ones that must pass.
+3. Add its entry, with `"onFailure": "block"`, to `gates/gates.json`.
+4. Copy it to `~/.claude/hooks/`, register it, and run `gates/check-live.sh`.
 
 ## Add a template question or a template check
 
@@ -47,6 +47,9 @@ A new check comes with a test that fails on the mistake and passes on the fix. T
 
 - A page lives in `site/`. A few repo files are imported instead: `scripts/docs-prepare.mjs` lists them. The Hooks, Skills and Template questions pages are generated: change their source, never the page.
 - Each page is one kind: a tutorial, a guide, an explanation or a reference. It has a `title` and a one-sentence `description`, and ends with "Next steps".
+- Write in Simplified Technical English (ASD-STE100): one idea in each sentence, active voice, short words, and one instruction in each step. The `ste` skill has the rules. Cut every sentence that teaches nothing.
+- Give each page enough detail for a new reader to do the task and to know why. A guide or tutorial says what to do, what happens, what a failure looks like and how to fix it. An explanation says why the practice behaves as it does. Define each term where it first appears, or link to where it is defined.
+- Test a page on a reader who has never seen the practice. They must finish its task from the page alone.
 - A diagram is an HTML file in `docs/`. Render it to a light and a dark PNG, look at both, and add each new PNG to `.scrub-binary-ok`:
 
   ```sh

@@ -27,4 +27,6 @@ Before you add a rule or a skill line, try each layer above prose. Say which lay
 
 Before you ask the operator to review, run every check from the layers above. Do not hand over a mistake that a machine could have caught.
 
+To see which known weakness of AI-written code each layer holds, read [Common AI code generation weaknesses](/explanation/ai-code-generation-weaknesses).
+
 The [rules page](/reference/rules) has a table of what holds each rule. A row in that table is a rule that moved up the funnel.

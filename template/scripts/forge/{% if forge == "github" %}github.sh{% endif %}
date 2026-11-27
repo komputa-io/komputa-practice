@@ -25,10 +25,12 @@
 #   scripts/forge/github.sh repo-public
 #       print yes when anyone can read the repo's issues, else no
 #   scripts/forge/github.sh issue-create-security TITLE BODY
-#       open an issue labelled `security` (the label is made when missing)
+#       open an issue labelled `security` and `needs-triage` (the security label is made when missing)
 set -Eeuo pipefail
 shopt -s inherit_errexit
 trap 'printf "%s: line %d: %s exited %d\n" "${0##*/}" "$LINENO" "$BASH_COMMAND" "$?" >&2' ERR
+# shellcheck source=vocab.sh
+source "$(dirname "${BASH_SOURCE[0]}")/vocab.sh"
 die() {
   printf 'forge: %s\n' "$*" >&2
   exit 1
@@ -84,7 +86,8 @@ issue_marked() {
 
 issue_create_high() {
   check
-  printf '%s' "$2" | gh api -X POST "repos/{owner}/{repo}/issues" -f "title=$1" -F body=@- -f 'labels[]=priority: high' >/dev/null
+  printf '%s' "$2" | gh api -X POST "repos/{owner}/{repo}/issues" -f "title=$1" -F body=@- \
+    -f "labels[]=$(vocab priority high github)" -f "labels[]=$(vocab triage needs-triage github)" >/dev/null
 }
 
 repo_public() {
@@ -99,10 +102,13 @@ repo_public() {
 }
 
 issue_create_security() {
+  local mark
   check
+  mark=$(vocab mark security github)
   # The label may not exist yet; a second creation answers 422, which is fine.
-  gh api -X POST "repos/{owner}/{repo}/labels" -f name=security -f color=b60205 >/dev/null 2>&1 || true
-  printf '%s' "$2" | gh api -X POST "repos/{owner}/{repo}/issues" -f "title=$1" -F body=@- -f 'labels[]=security' >/dev/null
+  gh api -X POST "repos/{owner}/{repo}/labels" -f "name=$mark" -f color=b60205 >/dev/null 2>&1 || true
+  printf '%s' "$2" | gh api -X POST "repos/{owner}/{repo}/issues" -f "title=$1" -F body=@- \
+    -f "labels[]=$mark" -f "labels[]=$(vocab triage needs-triage github)" >/dev/null
 }
 
 case "${1-}" in

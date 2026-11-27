@@ -29,7 +29,7 @@ To install it, follow [Run a session overnight](/guides/overnight).
 ## Who is watched
 
 Every session is watched unless it opts out. Each pass first puts each live
-top-level agent session (`claude` or `codex`, started with no parent) that
+top-level agent session (`claude`, `codex` or `pi`, started with no parent) that
 has no `watch` label on the watch and marks it the lead (`watch=on`,
 `lead=1`), as `practice-watch on` does. These are left alone:
 
@@ -67,7 +67,11 @@ and does one thing with each.
 Then the pass closes each old session that a [handover](#handover) left
 behind, once it has been idle for 3 hours.
 
-A nudge is one message, typed into the session through `hc send`:
+A nudge is one message. For a Claude Code session it is typed through `hc send`,
+but only when the pane's screen shows an empty input line. A draft, a `!` line,
+a menu or a dialog gets no nudge: the pass says so on stderr and tries again
+next time. A Pi session gets it as a reply file that its reporter takes, and a
+Pi pane with no reporter gets none.
 
 > [practice-watch] This session has been idle for 40 minutes, and it is on the
 > watch for unattended work (nudge 1 of 12). If work remains, carry on with the
@@ -103,8 +107,11 @@ half hour for six hours, then you hear about it.
 
 - **It keeps no files.** The watch, the nudge count and the last alert are
   labels on the session's own `hc` terminal, so they end with the terminal.
-- **It never types over you.** `hc send` waits while a person has a
-  half-typed message in the box, and it never types into a blocked prompt.
+- **It never types over you.** It reads the screen just before it types and
+  types only into an empty input line, so a draft, a `!` line (which would run
+  in a shell) or an open menu is left alone. A suggested next prompt in the box
+  looks like a draft, so it blocks too. The read and the send are two calls:
+  `hc send` itself waits while a person types in an attached client.
 - **It tells you once.** Each alert is keyed on the state and the time it
   began, so a session blocked all night is one alert, not a hundred.
 - **It gives up.** After `WATCH_MAX_NUDGES` nudges it stops and tells you.
@@ -129,7 +136,7 @@ practice-watch handover <handoff file> <terminal> --apply
 ```
 
 That starts a fresh session in the same folder, space and tab, with the same
-`claude` command and the handoff as its first message, and puts it on the
+command (`claude`, `codex` or `pi`) and the handoff as its first message, and puts it on the
 watch. The fresh session also gets the `lead=1` label, and the old one loses
 it, so `hc ls --label lead=1` finds the current lead even after several
 handovers.
@@ -149,6 +156,23 @@ pass leaves it open while a terminal it started still runs, or once it is on
 the watch or the lead again. Its transcript stays on disk
 (`~/.claude/projects/`), so what it last said can still be read. Without
 `--apply`, `handover` prints what it would do.
+
+Once the fresh session is up, `handover --apply` also stops the shells the
+old session left running in the background (a dev server, say). It finds each
+Claude Code shell (`bash -c source .../shell-snapshots/...`) under the old agent
+and stops it, with all its child processes, by PID: TERM first, then KILL after
+a few seconds. It never touches the shell the handover runs in, or the agent's
+other children. `--keep PID` (repeatable) leaves that shell's tree running.
+Without `--apply`, it lists what it would stop.
+
+Pi is the exception. Its tool shells are plain `bash -c <command>` children, and
+`ps` cannot tell them from its other children, so a Pi handover stops none. It
+prints each child of the old Pi agent with its PID, and you stop the ones you
+know. A Pi lead also gets its own option table: a value option keeps its value, and
+a resume option (`-c`, `-r`, `--session`, `--fork`) is left out. Pi extensions
+add options (`--pstack-depth`, say). When the old command has an option that
+Pi is not known to take, the handover refuses and leaves the old session on the
+watch, since the fresh command would be a guess.
 
 ## Where it came from
 

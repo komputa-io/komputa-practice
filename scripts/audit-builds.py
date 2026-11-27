@@ -12,6 +12,11 @@ that share a schedule, and the lowest free slots. A project whose description
 starts with [ARCHIVED is named once and not checked. On OneDev it also
 reads the branch protection: the first enabled rule for the default branch,
 the project's own and then each parent's, must require `Duplicate code`.
+Each project must also hold the forge vocabulary (template/scripts/forge/vocab.tsv):
+every GitHub repo its labels; a OneDev server its issue field values and states
+(server settings, so every project on it shares the answer; without an
+administrator's token odev reads only the values in use: the audit warns once
+and skips the OneDev vocabulary). scripts/forge-setup.sh in a project makes the labels.
 
 Read only. It lists OneDev projects with odev, and reads the two files it needs
 from each default branch through the OneDev repository files API (no clone).
@@ -34,6 +39,13 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 JOBS = ("Duplicate code", "Deslop nightly", "Update dependencies")
+VOCAB = Path(__file__).resolve().parent.parent / "template/scripts/forge/vocab.tsv"
+
+
+def vocab(column: int) -> list[str]:
+    """The non-empty cells of one vocabulary column (2 is OneDev's, 3 is GitHub's) that name something to check."""
+    rows = [r.split("\t") for r in VOCAB.read_text().splitlines() if r and not r.startswith("#")]
+    return [r[column] for r in rows if r[column] not in ("-", "confidential")]
 
 
 @dataclass(frozen=True)
@@ -45,10 +57,16 @@ class Project:
     schedules: dict[str, str] = field(default_factory=dict)
     archived: bool = False
     guarded: bool | None = None  # the default branch requires Duplicate code; None when not read
+    vocab_missing: tuple[str, ...] = ()  # vocabulary words the forge lacks
 
     @property
     def conforms(self) -> bool:
-        return self.template != "none" and len(self.held) == len(JOBS) and self.guarded is not False
+        return (
+            self.template != "none"
+            and len(self.held) == len(JOBS)
+            and self.guarded is not False
+            and not self.vocab_missing
+        )
 
 
 def run(*args: str, cwd: Path | None = None) -> str:
@@ -104,6 +122,8 @@ def onedev(host: str) -> list[Project]:
         for p in listed
         if p["path"] not in archived
     }
+    live = [p["path"] for p in listed if p["path"] not in archived]
+    lacking = onedev_vocab(host, live[0]) if live else ()
     found = []
     for p in listed:
         path = p["path"]
@@ -123,9 +143,28 @@ def onedev(host: str) -> list[Project]:
                 project,
                 archived=path in archived,
                 guarded=guards(rules, path, branch) if branch else None,
+                vocab_missing=lacking,
             )
         )
     return found
+
+
+def onedev_vocab(host: str, project: str) -> tuple[str, ...]:
+    """The vocabulary's "Field=Value" cells that the server's issue fields and states lack (server-level)."""
+    args = ("--host", host, "--project", project, "--json")
+    read = json.loads(run("odev", "issue", "fields", *args))
+    fields = read["fields"]
+    if read.get("source") == "observed":
+        print(
+            "audit-builds: odev read only the values in use (a non-admin token), "
+            "so the OneDev vocabulary is not checked",
+            file=sys.stderr,
+        )
+        return ()
+    states = json.loads(run("odev", "issue", "states", *args))["states"]
+    have = {f"{f['name']}={c}" for f in fields for c in f["choices"]}
+    have |= {f"State={s['name']}" for s in states}
+    return tuple(c for c in vocab(2) if c not in have)
 
 
 def onedev_api(host: str, path: str, *query: str) -> str:
@@ -181,7 +220,21 @@ def github(owner: str) -> list[Project]:
             if cron:
                 held.append(job)
                 schedules[job] = cron.group(1)
-        found.append(Project(name, *answers(read(".copier-answers.yml")), tuple(held), schedules))
+        labels = set(
+            run(
+                "gh", "api", "--paginate", f"repos/{name}/labels?per_page=100", "--jq", ".[].name"
+            ).split("\n")
+        )
+        lacking = tuple(label for label in vocab(3) if label not in labels)
+        found.append(
+            Project(
+                name,
+                *answers(read(".copier-answers.yml")),
+                tuple(held),
+                schedules,
+                vocab_missing=lacking,
+            )
+        )
     return found
 
 
@@ -202,6 +255,8 @@ def report(everything: list[Project]) -> int:
         )
         if p.guarded is False:
             missing.append("required Duplicate code")
+        if p.vocab_missing:
+            missing.append("vocabulary " + " / ".join(p.vocab_missing))
         state = "ok" if p.conforms else "MISSING " + ", ".join(missing)
         times = "; ".join(f"{j}: {c}" for j, c in p.schedules.items())
         print(f"{p.name:40} {p.template:8} slot {p.slot:>3}  {state:45} {times}")

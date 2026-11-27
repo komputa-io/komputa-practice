@@ -3,7 +3,7 @@
 #   scripts/check.sh
 # It finds scripts and tests from git, so a new one is checked with no edit
 # here. It runs the steps in parallel, prints each step's output together in
-# the order below, then names each step that failed.
+# the order below, then names each step that failed. A step started with `late` runs alone, after the others.
 # Exit 0: all steps passed. 1: a step failed. 2: wrong arguments.
 set -Eeuo pipefail
 shopt -s inherit_errexit
@@ -47,6 +47,18 @@ step() {
   n=$((n + 1))
   names+=("$name") ids+=("s$n")
   launch "s$n" "$@"
+}
+
+# late <name> <command...>: like step, but it starts after every other step has ended, and alone. A step that
+# measures time (a test with a 10 s budget, the skill scan's own 5 s limit) failed about one run in two when the
+# other steps shared the machine with it (#490).
+late_ids=() late_cmds=()
+late() {
+  local name=$1
+  shift
+  n=$((n + 1))
+  names+=("$name") ids+=("s$n")
+  late_ids+=("s$n") late_cmds+=("$(printf '%q ' "$@")")
 }
 
 # parallel <function arg-lists...>: runs each command line of a group at once; the group fails when any does.
@@ -186,13 +198,27 @@ step shfmt tool --from shfmt-py shfmt -d -- "${scripts[@]}"
 step 'ruff format' tool ruff format --check .
 step 'ruff check' tool ruff check .
 step 'js syntax' js_syntax
-step app app_checks
+late app app_checks
 step 'herdr mod' herdr_checks
 step 'skill refs' scripts/check-skill-refs.sh
+# The process playbooks: structure always; named skills against the installed ones where any are found.
+step 'playbooks' python3 scripts/playbooks.py check
 # SkillSpector over skills/: static analysis only, no model, no network. Accepted findings: .skillspector-baselines/.
-step 'skill scan' scripts/skill-scan.sh
+late 'skill scan' scripts/skill-scan.sh
 step 'trivy' trivy_scan
 step 'shell tests' run_tests
+
+# settle <id>: waits until the step has ended.
+settle() {
+  until [[ -f $out/$1.rc ]]; do wait -n 2>/dev/null || sleep 0.1; done
+}
+for id in "${ids[@]}"; do
+  [[ " ${late_ids[*]-} " == *" $id "* ]] || settle "$id"
+done
+for i in "${!late_ids[@]}"; do
+  eval "launch ${late_ids[$i]} ${late_cmds[$i]}"
+  settle "${late_ids[$i]}"
+done
 
 failed=()
 for i in "${!ids[@]}"; do

@@ -1,0 +1,12 @@
+# Seeded once by project-standards; the repo owns this file.
+# Files that the template writes. copier update rewrites them, so prettier must not reformat them here.
+.copier-answers.yml
+.github/
+.onedev/
+.onedev-buildspec.yml
+.secrets.baseline
+docs/adr/README.md
+scripts/gate.md
+.next/
+dist/
+coverage/

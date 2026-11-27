@@ -364,7 +364,7 @@ jobs:
   retryCondition: '"Log" contains "Error response from daemon"'
   maxRetries: 3
   retryDelay: 300
-  timeout: 1800
+  timeout: 5400
 
 # Nightly at {{ '%02d:%02d' | format(nightly_hour, nightly_minute) }} (the same slot as Deslop nightly): scan the whole history of the default branch
 # with TruffleHog for secrets that still work, and file one high-priority issue

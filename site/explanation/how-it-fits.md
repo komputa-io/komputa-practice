@@ -8,7 +8,7 @@ owner and a different audience.
 
 | Part | What it holds | Who may have it |
 |---|---|---|
-| **The practice** (this repo) | The house rules (`skills/house-*`), the skill that feeds review findings back into them (`skills/standards-feedback`), the guard hooks (`hooks/`), the herdr skill, and these docs | Anyone you share the practice with |
+| **The practice** (this repo) | The house rules (`skills/house-*`), the skill that feeds review findings back into them (`skills/standards-feedback`), the guard hooks (`gates/`), the herdr skill, the `practice-help` skill that says which tier, playbook and skills fit a task, and these docs | Anyone you share the practice with |
 | **A project repo** | Its code, and in its `CLAUDE.md` only what an agent cannot find in the code: the project profile, the forge, the project map | That project's team |
 | **Your environment** | Your machines, your own tool skills, the forge address, the package registry, the secret tool | You alone |
 
@@ -25,7 +25,7 @@ matches. The rules are written for any agent framework, or none.
 
 The guard hooks run before a tool call. They are plain copies in the agent's
 hooks folder (for Claude Code, `~/.claude/hooks/`), registered from
-`hooks/gates.json`. `hooks/check-live.sh` reports a copy that drifted from
+`gates/gates.json`. `gates/check-live.sh` reports a copy that drifted from
 this repo, and a hook that would not block if it failed to start.
 
 ## Who wins when they disagree

@@ -9,7 +9,7 @@ Use this guide for one pull request: a bug fix, a small feature, a refactor or a
 
 ## Before you start
 
-- The practice is installed and `~/Code/komputa-practice/hooks/check-live.sh` exits 0. See the [Quickstart](/start/quickstart).
+- The practice is installed and `~/Code/komputa-practice/gates/check-live.sh` exits 0. See the [Quickstart](/start/quickstart).
 - The repo has the project template's gate, `scripts/gate.sh`. To add it, see [Bring the practice to an existing codebase](/guides/existing-codebase).
 
 ## Steps
@@ -44,29 +44,20 @@ Use this guide for one pull request: a bug fix, a small feature, a refactor or a
 
 5. **Decide each copy the pull request adds.** In a project made from the template, the Duplicate code check comments on the pull request with each copy that needs a decision, and fails until each one has one. A copy needs a decision when it is identical or nearly identical and one of its new lines is outside test code; looser and test-only matches need none. The agent fixes it (shares the code, or calls what already exists), or keeps it with one line in `.deslop-decisions`, `<cluster id> keep <shape|boundary|issue:REF> <why>`, and pushes. `shape` is shared shape with no shared logic, `boundary` names a boundary the copies must not cross, and `issue:REF` links the issue that tracks the work to share them. A second model then reads each `shape` or `boundary` keep with both copies, and fails the check when it says they should be shared. A cluster that a later edit changes gets a new id and needs a new decision.
 
-6. **Merge when every check passed on the last commit.** Check that CI ran on the pull request's head commit, then merge that commit:
+6. **Merge when every check passed on the last commit.** Check that CI ran on the pull request's head commit, then merge that commit with a merge commit: see [Commits and pull requests](/conventions/commits-and-pull-requests).
 
    ```sh
-   gh pr checks <number>
-   gh pr merge <number> --merge --match-head-commit <full head sha>
+   gh pr checks <number>     # GitHub
+   odev pr checks <number>   # OneDev
    ```
+
+   [GitHub and OneDev commands](/guides/forge-commands) gives the merge command for each forge.
 
    On OneDev, a project made with `trust_green_ci` runs two jobs: `CI` on the pull request and `CI on main` on the push. When the pull request's green build ran on exactly the tree that main now holds, `CI on main` skips the gate and the build takes seconds. The job secret `ONEDEV_TOKEN` (a token that reads the project's builds, authorized on main only) makes this work. `copier update` adds the two jobs to an existing project; `scripts/gate.sh --full` fails and names each template line that the spec lacks.
 
 ## Estimating an issue
 
-An agent that files an issue puts one line in its body, so Sitrep Live can forecast from sizes and not from a count of issues:
-
-```text
-Estimate: M (S–L). Basis: #298, #301 (both M, this adds a migration).
-```
-
-- **Size.** One of `S`, `M`, `L` or `XL` (1, 2, 3 and 5 or 8 points, relative to the project's own work), and the range holds it: low ≤ size ≤ high. The dash may be `–` or `-`.
-- **Range.** It carries the confidence. `M (M–M)` is a known path. `M (S–L)` has some unknowns. `M (S–XL)` is novel.
-- **Basis.** Base the size on 3–5 closed issues in the project that look alike, and name them. On a new project, say that the basis is experience. Sitrep Live finds them for you: run `npx tsx scripts/reference.ts --project <forge key> --q "words of the title" --json` in its `app/` folder. It lists closed issues with an estimate that look alike, and what each took (spend, agent time, pull requests, why it grew).
-- **Hook.** `hooks/block-issue-estimate.sh` refuses `gh issue create` and `odev issue create` without a well-formed line, and names the format. An issue that also has the `needs-triage` label passes, so an issue a person files in the web UI is triaged in. A repo can opt out with `git config komputa.estimate-rule off`.
-- **Link.** Sitrep Live ties a pull request to issue N when its branch is `<kind>/<N>-…` or its body says `Closes #N`, `Fixes #N` or `Resolves #N`. It never guesses from a title, so name the issue in the branch.
-- **Grew.** When the work ended larger than its estimate, the pull request that closes the issue can say why with one line, `Grew: <reason>`. The reason is one of `hidden dependency`, `wrong assumption`, `scope added`, `infrastructure or flakes`, `unclear spec`.
+An agent that files an issue puts an `Estimate:` line in its body. The line, its hook, the link between a pull request and its issue, and `Grew:` are on [Issues](/conventions/issues).
 
 ## Check it worked
 

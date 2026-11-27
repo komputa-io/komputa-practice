@@ -5,9 +5,16 @@
 The house skills hold the coding rules: `house-architecture` and
 {% for l in languages if l != 'rust' %}`house-{{ l }}`{% if not loop.last %}, {% endif %}{% endfor %}, plus `house-otel` for running services.
 This file holds only what an agent cannot discover from the code, the tests and
-the tools. {% if forge == 'onedev' %}Open work is OneDev issues (`odev issue list --state Open`).{% else %}Open work is GitHub issues (`gh issue list --state open`).{% endif %} Hard
+the tools. {% if forge == 'onedev' %}Open work is OneDev issues in the states Open, In Progress and In Review (`odev issue list --state Open`, then `--state "In Progress"` and `--state "In Review"`).{% else %}Open work is GitHub issues (`gh issue list --state open`).{% endif %} Hard
 decisions are ADRs in `{{ adr_dir }}/`. Domain terms are in `CONTEXT.md`.
+{% if pstack_plugin and kind in ["app", "cli"] %}
+## pstack
 
+The file below says when pstack runs in this project. Claude Code imports it,
+and Pi does through the komputa-practice adapter:
+
+@.claude/pstack-mandate.md
+{% endif %}
 ## Project profile
 
 - Tenants now: {{ tenants_now }}

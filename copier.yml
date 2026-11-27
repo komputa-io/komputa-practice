@@ -25,6 +25,8 @@ _skip_if_exists:
   - next.config.ts
   - .secrets.baseline
   - pyproject.toml
+  - package.json
+  - .prettierignore
   - deny.toml
   - rust-toolchain.toml
   - .deslop.toml
@@ -77,6 +79,15 @@ _tasks:
   # Only the pyproject seeded here: an existing one may not be a uv project.
   - command: cd '{{ python_dir }}' && { test -f uv.lock || ! grep -q '^# Seeded once by project-standards' pyproject.toml || uv lock --quiet; }
     when: "{{ _copier_operation == 'copy' and 'python' in languages }}"
+  # A new TypeScript project starts with its packages installed, so the first commit's
+  # lint runs. Only the package.json seeded here: a repo's own file is left alone.
+  # KOMPUTA_SKIP_NPM_INSTALL is for the template's own tests, which render many times.
+  - command: |
+      cd '{{ node_dir }}'
+      if grep -q 'Seeded once by project-standards' package.json 2>/dev/null && [ ! -e package-lock.json ] && [ -z "${KOMPUTA_SKIP_NPM_INSTALL:-}" ]; then
+        if command -v npm >/dev/null 2>&1; then npm install --silent --no-audit --no-fund; else echo "project-standards: npm not found; run npm install in {{ node_dir }} before the first commit"; fi
+      fi
+    when: "{{ _copier_operation == 'copy' and 'typescript' in languages }}"
 
 project_name:
   type: str

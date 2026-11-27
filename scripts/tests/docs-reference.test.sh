@@ -24,7 +24,7 @@ n=0
 newtree() {
   n=$((n + 1))
   tree=$root/t$n
-  mkdir -p "$tree/scripts" "$tree/hooks"
+  mkdir -p "$tree/scripts" "$tree/gates"
   cp -- "$gen" "$tree/scripts/docs-reference.sh"
 }
 # build: run the generator in $tree; sets $rc.
@@ -35,7 +35,7 @@ build() {
 
 newtree
 # shellcheck disable=SC2016 # backticks are test data, not a command
-printf '#!/usr/bin/env bash\n# Does a thing.\n# ```\n# <script>x</script>\n# ````\n# More.\nexit 0\n' >"$tree/hooks/evil.sh"
+printf '#!/usr/bin/env bash\n# Does a thing.\n# ```\n# <script>x</script>\n# ````\n# More.\nexit 0\n' >"$tree/gates/evil.sh"
 build
 # The fence must be longer than the longest run (4), so 5 backticks open and close it.
 opens=$(grep -c -x '`````text' "$tree/out.md" || true)
@@ -47,7 +47,7 @@ else
 fi
 
 newtree
-printf '#!/usr/bin/env bash\n# Plain header.\nexit 0\n' >"$tree/hooks/plain.sh"
+printf '#!/usr/bin/env bash\n# Plain header.\nexit 0\n' >"$tree/gates/plain.sh"
 build
 if ((rc == 0)) && grep -q -x '```text' "$tree/out.md"; then
   ok "a plain header gets a three-backtick fence"
@@ -56,7 +56,7 @@ else
 fi
 
 newtree
-printf '#!/usr/bin/env bash\nexit 0\n' >"$tree/hooks/bare.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$tree/gates/bare.sh"
 build
 if ((rc != 0)) && grep -q 'bare.sh' "$tree/err"; then
   ok "a script with no header comment fails the build and names the script"
@@ -65,7 +65,7 @@ else
 fi
 
 newtree
-printf '#!/usr/bin/env bash\n\n# A comment after a blank line is not a header.\nexit 0\n' >"$tree/hooks/blank.sh"
+printf '#!/usr/bin/env bash\n\n# A comment after a blank line is not a header.\nexit 0\n' >"$tree/gates/blank.sh"
 build
 if ((rc != 0)); then
   ok "a blank line after the shebang line means no header, and fails"
@@ -74,7 +74,7 @@ else
 fi
 
 newtree
-printf '#!/usr/bin/env python3\n"""Python doc line.\n\nMore text.\n"""\nimport os\n' >"$tree/hooks/py"
+printf '#!/usr/bin/env python3\n"""Python doc line.\n\nMore text.\n"""\nimport os\n' >"$tree/gates/py"
 build
 if ((rc == 0)) && grep -q '^Python doc line\.' "$tree/out.md" && ! grep -q 'import os' "$tree/out.md"; then
   ok "a Python module docstring is the header"

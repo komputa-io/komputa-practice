@@ -2,21 +2,25 @@
 # The practice's one watcher: keeps a long agent session going while nobody watches it, for example overnight.
 # A session joins by a label on its own hc terminal, so the watcher keeps no files of its own. The user timer that
 # watcher/watcherctl installs runs `practice-watch pass --apply` every 5 minutes. Each pass first puts every live
-# top-level agent session (claude or codex, with no parent) that carries no watch label on the watch as the lead, as
+# top-level agent session (claude, codex or pi, with no parent) that carries no watch label on the watch as the lead, as
 # `on` does; a session opts out with the label watch=off. A worker (it has a parent) and an old session are left out.
 #   practice-watch on [TERMINAL]       watch it (label watch=on) and mark it the lead (lead=1); resets its nudge count
 #                                      and handoff request, and unmarks it old. Default: $HC_TERMINAL_ID
 #   practice-watch waits [TERMINAL]    it waits for the operator (watch=waits): no nudges until `on` again
 #   practice-watch off [TERMINAL]      stop watching it (watch=off, so a pass does not watch it again); it stays the lead
 #   practice-watch status              each watched terminal, its state and its nudge count
-#   practice-watch handover FILE [TERMINAL] [--apply]
+#   practice-watch handover FILE [TERMINAL] [--keep PID]... [--apply]
 #                                      start a fresh session that continues from handoff FILE, in the same folder,
 #                                      space and tab, with the same command, on the watch and the lead (lead=1); the
 #                                      old one stays open, off the watch, no longer the lead and marked old
 #                                      (watch.old=1). The fresh session gets the old one's program and options, never its
 #                                      first message or a resume; it must still run WATCH_START_WAIT seconds (default 5)
 #                                      after start, or the old one stays on the watch. Without --apply it prints what it
-#                                      would do.
+#                                      would do. With --apply, once the fresh session is up, it stops the old session's leftover Claude Code
+#                                      shells (bash -c source .../shell-snapshots/..., a dev server say) by PID, each
+#                                      with its whole process tree; --keep PID leaves that tree running. A Pi lead
+#                                      keeps its tool shells: they look like Pi's other children, so they are listed, not
+#                                      stopped. A Pi lead whose command has an option Pi is not known to take is refused.
 #   practice-watch pass [--apply]      one pass; without --apply it prints what it would do and changes nothing
 # For each terminal labelled watch=on, one pass does one of these:
 #   - working, or idle or done for less than WATCH_QUIET_MIN minutes (default 30): nothing;
@@ -29,7 +33,9 @@
 # Before a nudge, a live session that is not blocked and whose status line shows a context (`ctx 260k`) above
 # WATCH_CTX_K thousand tokens (default 250) is asked, once until `on` again, to write a handoff at its next quiet
 # point and then run `practice-watch handover`. Each turn rereads the whole context, so a big one costs on every turn.
-# hc send waits while a person has a half-typed message in the box, and never types into a blocked prompt. An alert
+# A nudge or handoff request is typed (hc send) only when the screen shows Claude Code's empty input line (T3: a draft joins
+# it, a ! line runs in a shell); a Pi lead gets a reply file for pi-reporter instead. Else one line on stderr, and the next
+# pass tries again. hc send itself waits while a person types in an attached client. An alert
 # is one line on stdout (the journal) and, when WATCH_ALERT_CMD is set, that command with the text as $1.
 # When hc does not answer, a pass decides nothing. One flock keeps two passes from overlapping. Every hc call and
 # the alert command have a timeout (WATCH_CALL_TIMEOUT seconds, default 30; a send gets 4 times that).
@@ -42,7 +48,7 @@ die() {
   exit "${2:-1}"
 }
 usage() {
-  printf 'usage: practice-watch on|waits|off [TERMINAL] | status | pass [--apply] | handover FILE [TERMINAL] [--apply]\n' >&2
+  printf 'usage: practice-watch on|waits|off [TERMINAL] | status | pass [--apply] | handover FILE [TERMINAL] [--keep PID]... [--apply]\n' >&2
   exit 2
 }
 
@@ -99,18 +105,45 @@ nudge_text() { # nudge_text ADDRESS MINUTES N
 }
 
 # context_k ADDRESS: the context in thousands of tokens, from the status line on its screen; nothing if none shows.
+# Claude Code shows "ctx 260k"; Pi shows "26.3%/1.0M" (percent of the window).
 context_k() {
-  "${hcc[@]}" read "$1" 2>/dev/null | grep -oE 'ctx [0-9]+k' | tail -1 | tr -dc '0-9' || true
+  local screen k
+  screen=$("${hcc[@]}" read "$1" 2>/dev/null) || true
+  k=$(grep -oE 'ctx [0-9]+k' <<<"$screen" | tail -1 | tr -dc '0-9' || true)
+  if [[ -z $k ]]; then
+    k=$(grep -oE '[0-9]+(\.[0-9]+)?%/[0-9]+(\.[0-9]+)?[KM]' <<<"$screen" | tail -1 \
+      | awk -F'[%/]' '{u=substr($3,length($3)); v=$3+0; if (u=="M") v*=1000; printf "%d", $1*v/100}' || true)
+  fi
+  printf '%s' "$k"
 }
 
 handoff_text() { # handoff_text ADDRESS K
   printf '%s' "[practice-watch] This session's context is ${2}k tokens, past the ${ctx_k}k cap, and every turn rereads all of it. At the next quiet point (no agent report waiting, no merge half done), write a handoff so a fresh session continues from it. Then tell the operator where the handoff is and run: $me handover <the handoff file> $1 --apply . That starts the fresh session and takes this one off the watch. If you cannot write a handoff, say why and run: hc label $1 watch=waits"
 }
 
-# Claude Code's options that take a value (claude --help): the value goes with its option. A variadic one keeps one value.
-VALUE_OPTS=" --add-dir --agent --agents --allowedTools --append-system-prompt --autocompact --betas --debug-file --disallowedTools --effort --environment --fallback-model --file --input-format --json-schema --max-budget-usd --mcp-config --model -n --name --output-format --permission-mode --permission-prompts --plugin-dir --plugin-url --remote-control-session-name-prefix --setting-sources --settings --system-prompt --system-prompt-snapshot --tools "
-# Options that reopen the old conversation; a fresh session leaves them out, with their id.
-RESUME_OPTS=" -c --continue -r --resume --session-id --fork-session --from-pr --teleport "
+# What differs for each lead program, keyed by the program's name (the basename of argv[0]). lead_row sets four globals
+# for handover to read; a program with no row of its own (codex, say) gets Claude Code's.
+#   VALUE_OPTS  options that take a value: the value goes with its option. A variadic one keeps one value.
+#   RESUME_OPTS options that reopen the old conversation; a fresh session leaves them out, with their id.
+#   FLAG_OPTS   when set, every option is known: it lists the options with no value, and an option in no list makes
+#               fresh_command refuse. Pi extensions add options of their own (--pstack-depth), so a guess is unsafe.
+#   SHELL_RE    how a tool-call shell shows in ps among the agent's children; empty when it cannot be told from the others.
+lead_row() { # lead_row PROGRAM
+  FLAG_OPTS=
+  case $1 in
+    pi) # pi --help, 1.6.0. Its tool shells are `bash -c <command>` run directly, like its other children: no pattern.
+      VALUE_OPTS=" --provider --model --api-key --system-prompt --append-system-prompt --mode --session-dir --name -n --models --tools -t --exclude-tools -xt --thinking --extension -e --skill --prompt-template --theme --use-theme --tui-mode "
+      RESUME_OPTS=" -c --continue -r --resume --session --session-id --fork "
+      FLAG_OPTS=" --no-session --no-tools -nt --no-builtin-tools -nbt --no-extensions -ne --no-mcp --no-skills -ns --no-prompt-templates -np --no-themes --no-context-files -nc --verbose --approve -a --no-approve -na --offline "
+      SHELL_RE=
+      ;;
+    *) # claude --help
+      VALUE_OPTS=" --add-dir --agent --agents --allowedTools --append-system-prompt --autocompact --betas --debug-file --disallowedTools --effort --environment --fallback-model --file --input-format --json-schema --max-budget-usd --mcp-config --model -n --name --output-format --permission-mode --permission-prompts --plugin-dir --plugin-url --remote-control-session-name-prefix --setting-sources --settings --system-prompt --system-prompt-snapshot --tools "
+      RESUME_OPTS=" -c --continue -r --resume --session-id --fork-session --from-pr --teleport "
+      SHELL_RE='(^|/)bash -c source [^ ]*/shell-snapshots/'
+      ;;
+  esac
+}
 
 # fresh_command ARGV...: the old session's program and its options, one per line, without any prompt it was started with (a
 # launch prompt replayed in a fresh session, or one with a line starting with -, breaks it) and without a resume.
@@ -125,6 +158,9 @@ fresh_command() {
       break
     elif [[ ! $a =~ ^--?[A-Za-z][A-Za-z0-9-]*(=.*)?$ ]]; then
       continue # not an option (`-x`, `--name`, `--name=value`): the prompt, whatever it starts with
+    elif [[ -n $FLAG_OPTS && $VALUE_OPTS$RESUME_OPTS$FLAG_OPTS != *" $name "* ]]; then
+      printf 'practice-watch: the option %s is not one this program is known to take; a fresh command would be a guess\n' "$name" >&2
+      return 1
     elif [[ $RESUME_OPTS == *" $name "* ]]; then
       if [[ $a != *=* && $# -gt 0 && ! $1 =~ ^--?[A-Za-z] ]]; then shift; fi
     else
@@ -137,21 +173,83 @@ fresh_command() {
   done
 }
 
+# stop_shells AGENT_PID APPLY: the shells the old agent left behind (SHELL_RE; Claude Code runs each Bash tool call as
+# `bash -c source .../shell-snapshots/...`) are stopped with their whole tree, by PID. The shell this handover runs in, and
+# every parent of it, stay. A PID in keep_pids stays too. Other children of the agent (MCP servers) are not touched.
+# With no SHELL_RE it stops nothing and lists the agent's children instead.
+stop_shells() {
+  local agent=$1 apply=$2 p pp cmd q r k i
+  local -A par=() cmds=() kids=() skip=()
+  local -a queue=() roots=() tree=()
+  while read -r p pp cmd; do
+    par[$p]=$pp cmds[$p]=$cmd kids[$pp]+="$p "
+  done < <(ps -eo pid=,ppid=,args=)
+  for ((p = $$; p > 1; p = ${par[$p]:-0})); do skip[$p]=1; done
+  if [[ -z $SHELL_RE ]]; then
+    for p in ${kids[$agent]-}; do
+      [[ -n ${skip[$p]-} ]] || printf 'practice-watch: not stopped (no tool shell can be told from its other children): %s: %s\n' "$p" "${cmds[$p]:0:120}"
+    done
+    return 0
+  fi
+  queue=("$agent")
+  while ((${#queue[@]})); do
+    q=${queue[0]}
+    queue=("${queue[@]:1}")
+    for p in ${kids[$q]-}; do
+      if [[ ${cmds[$p]} =~ $SHELL_RE ]]; then
+        [[ -n ${skip[$p]-} ]] || roots+=("$p")
+      else
+        queue+=("$p")
+      fi
+    done
+  done
+  for r in "${roots[@]}"; do
+    cmd=${cmds[$r]:0:120}
+    for k in "${keep_pids[@]}"; do
+      if [[ $k == "$r" ]]; then
+        printf 'practice-watch: kept %s: %s\n' "$r" "$cmd"
+        continue 2
+      fi
+    done
+    if ((! apply)); then
+      printf 'practice-watch: would stop %s: %s\n' "$r" "$cmd"
+      continue
+    fi
+    tree=("$r")
+    for ((i = 0; i < ${#tree[@]}; i++)); do
+      for p in ${kids[${tree[i]}]-}; do tree+=("$p"); done
+    done
+    kill -TERM "${tree[@]}" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6; do
+      kill -0 "${tree[@]}" 2>/dev/null || break
+      sleep 0.5
+    done
+    for p in "${tree[@]}"; do kill -KILL "$p" 2>/dev/null || true; done
+    printf 'practice-watch: stopped %s: %s\n' "$r" "$cmd"
+  done
+}
+
 handover() { # handover FILE TERMINAL APPLY
-  local file=$1 t=$2 apply=$3 info cwd label v new state
+  local file=$1 t=$2 apply=$3 info cwd label v new state agent fresh
   local -a argv old labels=(--label watch=on --label lead=1)
   [[ -f $file ]] || die "no handoff file at $file" 2
   file=$(realpath -- "$file")
   info=$("${hcc[@]}" get "$t" --json) || die "hc get $t did not answer"
   cwd=$(jq -r '.foreground.cwd // .cwd' <<<"$info")
   mapfile -t old < <(jq -r '.foreground.argv // ["claude"] | .[]' <<<"$info")
-  mapfile -t argv < <(fresh_command "${old[@]}")
+  lead_row "${old[0]##*/}"
+  # shellcheck disable=SC2310 # the refusal is the point: die names the terminal that stays on the watch
+  fresh=$(fresh_command "${old[@]}") || die "no fresh command; $t stays on the watch"
+  mapfile -t argv <<<"$fresh"
+  agent=$(jq -r '.foreground.pid // "" | tostring' <<<"$info")
+  [[ $agent =~ ^[0-9]+$ ]] || printf 'practice-watch: no agent pid for %s; its leftover shells are not checked\n' "$t" >&2
   for label in herdr.space herdr.tab; do
     v=$(jq -r --arg l "$label" '.labels[$l] // ""' <<<"$info")
     [[ -n $v ]] && labels+=(--label "$label=$v")
   done
   argv+=("$PROMPT_HEAD $file. Read it first. This session is on the practice watch.")
   if ((! apply)); then
+    [[ $agent =~ ^[0-9]+$ ]] && stop_shells "$agent" 0
     printf 'practice-watch: would start in %s: %s\n' "$cwd" "${argv[*]}"
     printf 'practice-watch: would take %s off the watch; to apply: practice-watch handover %s %s --apply\n' "$t" "$file" "$t"
     return 0
@@ -165,6 +263,8 @@ handover() { # handover FILE TERMINAL APPLY
     printf 'practice-watch: %s said: %s\n' "$new" "$("${hcc[@]}" read "$new" 2>/dev/null | tail -n 3 | tr '\n' ' ')" >&2
     die "the fresh session $new did not stay up (state ${state:-unknown}); $t stays on the watch"
   fi
+  # Only once the fresh session is up: a failed start leaves the old one on the watch with its shells.
+  [[ $agent =~ ^[0-9]+$ ]] && stop_shells "$agent" 1
   "${hcc[@]}" label "$t" watch= watch.nudges= watch.alerted= watch.handoff= lead= watch.old=1 >/dev/null
   # hc cannot give a child a new parent (herdr-core #93), so the old one's workers learn the fresh one from lead.to, which
   # report-to reads (and lead.from on the fresh one, for a worker this misses). Workers that reported to the old one move on too.
@@ -222,7 +322,7 @@ adopt() {
   for addr in $(jq -r '.terminals[].address' <<<"$live"); do
     info=$("${hcc[@]}" get "$addr" --json) || continue
     jq -e '.state == "live" and (.parent // "") == "" and (.labels["watch.old"] // "") == ""
-      and ((.foreground.argv[0] // "") | split("/") | last | IN("claude", "codex"))' <<<"$info" >/dev/null || continue
+      and ((.foreground.argv[0] // "") | split("/") | last | IN("claude", "codex", "pi"))' <<<"$info" >/dev/null || continue
     pid=$(jq -r '.foreground.pid // "" | tostring' <<<"$info")
     seen=$(jq -r '.labels["watch.pid"] // ""' <<<"$info")
     if [[ -n $(jq -r '.labels.watch // ""' <<<"$info") ]]; then
@@ -242,6 +342,60 @@ adopt() {
   done
 }
 
+# input_empty ADDRESS: 0 only when the Claude Code screen shows its idle input box with nothing typed in it (T3). Text typed after
+# a draft joins it, and after `!` runs in a shell; a selector or dialog would take it as a choice. A copy of screenInputIsEmpty
+# in app/server/src/fleet/practice/rules.ts (the herdr agent's guard): change both. A suggested next prompt looks like a draft.
+input_empty() {
+  "${hcc[@]}" read "$1" --json 2>/dev/null | jq -e '
+    def rule: type == "string" and test("^─{10,}$");
+    (.complete != false and (.text | type == "string")) as $ok |
+    (if $ok then [.text | split("\n")[] | gsub("^[\\s\\u00a0]+|[\\s\\u00a0]+$"; "") | select(. != "")] else [] end) as $l |
+    ([range(0; ($l | length) - 2) | select(($l[.] | rule) and ($l[. + 2] | rule) and ($l[. + 1] | startswith("❯")))] | last) as $at |
+    ($at != null) and (($l[$at + 3:]) as $b | ($l[$at + 1][1:] | gsub("^[\\s\\u00a0]+|[\\s\\u00a0]+$"; "")) as $in |
+      ($b | length) <= 5 and ($b | any(test("shift\\+tab to cycle|\\? for shortcuts|plan mode on|auto-accept edits on|bypass permissions on"; "i"))) and
+      ($b | any(test("esc to interrupt|Esc to cancel|Enter to select"; "i")) | not) and ($in == "" or ($in | startswith("Try \""))))' >/dev/null
+}
+
+# tell ADDRESS INFO TEXT: put TEXT in front of a watched lead; 0 when it was handed over, else one line on stderr and 1.
+# Never `hc send` into a pane that holds a draft or a selector (T3). Claude Code: only after input_empty. Pi: its editor's
+# draft cannot be seen from outside, so the text goes as a reply file that pi-reporter takes (app/herdr-agent/src/send.ts
+# handToPi), which a loaded reporter passes on only when no dialog is open and Pi is idle; with no reporter it is taken back.
+tell() {
+  local addr=$1 info=$2 text=$3 pid dir id i
+  if [[ $(jq -r '(.foreground.argv[0] // "") | split("/") | last' <<<"$info") == pi ]]; then
+    pid=$(jq -r '.foreground.pid // ""' <<<"$info")
+    dir=$HOME/.sitrep-live/pi-sessions
+    [[ $pid =~ ^[0-9]+$ && -f $dir/$pid.json ]] || {
+      printf 'practice-watch: %s: Pi has no reporter loaded; nothing typed\n' "$addr" >&2
+      return 1
+    }
+    id=$(cat /proc/sys/kernel/random/uuid)
+    jq -nc --arg id "$id" --arg t "$text" --slurpfile h "$dir/$pid.json" '{id: $id, sessionId: $h[0].sessionId, text: $t}' >"$dir/$pid.reply.json.$id.tmp"
+    # ln fails when the name exists: an operator's answer that pi-reporter has not taken yet keeps the slot (the outcome file is
+    # matched by id, never deleted here).
+    if ! ln -- "$dir/$pid.reply.json.$id.tmp" "$dir/$pid.reply.json" 2>/dev/null; then
+      rm -f -- "$dir/$pid.reply.json.$id.tmp"
+      printf 'practice-watch: %s: a reply waits for this Pi; nothing typed\n' "$addr" >&2
+      return 1
+    fi
+    rm -f -- "$dir/$pid.reply.json.$id.tmp"
+    for ((i = 0; i < 40; i++)); do
+      jq -e --arg id "$id" '.id == $id and .ok == true' "$dir/$pid.reply.done.json" >/dev/null 2>&1 && return 0
+      sleep 0.25
+    done
+    jq -e --arg id "$id" '.id == $id' "$dir/$pid.reply.json" >/dev/null 2>&1 && rm -f -- "$dir/$pid.reply.json"
+    printf 'practice-watch: %s: Pi did not take it (a dialog, a busy session or no reporter); nothing typed\n' "$addr" >&2
+    return 1
+  fi
+  # shellcheck disable=SC2310 # a failed read is the refusal: it is read here, not by set -e
+  input_empty "$addr" || {
+    printf 'practice-watch: %s: the input line holds a draft, or a menu or dialog shows, or the screen is unreadable; nothing typed\n' "$addr" >&2
+    return 1
+  }
+  timeout "$((call_timeout * 4))" hc send "$addr" "$text" >/dev/null
+}
+
+# shellcheck disable=SC2310 # tell returns whether the text was handed over; the pass reads it, not set -e
 pass() {
   local apply=$1 list addr info action n mins key text k
   list=$("${hcc[@]}" ls --all --label watch=on --json) || {
@@ -262,7 +416,7 @@ pass() {
         text=$(handoff_text "$addr" "$k")
         if ((! apply)); then
           printf 'practice-watch: %s: would ask for a handoff (context %sk, cap %sk)\n' "$addr" "$k" "$ctx_k"
-        elif timeout "$((call_timeout * 4))" hc send "$addr" "$text" >/dev/null; then
+        elif tell "$addr" "$info" "$text"; then
           "${hcc[@]}" label "$addr" "watch.handoff=${k}k" >/dev/null
           printf 'practice-watch: %s: asked for a handoff (context %sk, cap %sk)\n' "$addr" "$k" "$ctx_k"
         else
@@ -280,7 +434,7 @@ pass() {
           continue
         fi
         text=$(nudge_text "$addr" "$mins" "$((n + 1))")
-        if timeout "$((call_timeout * 4))" hc send "$addr" "$text" >/dev/null; then
+        if tell "$addr" "$info" "$text"; then
           "${hcc[@]}" label "$addr" "watch.nudges=$((n + 1))" >/dev/null
           printf 'practice-watch: %s: nudged (idle %s min, nudge %s of %s)\n' "$addr" "$mins" "$((n + 1))" "$max_nudges"
         else
@@ -332,9 +486,18 @@ case $cmd in
     done
     ;;
   handover)
-    apply=0 args=()
-    for a in "$@"; do
-      if [[ $a == --apply ]]; then apply=1; else args+=("$a"); fi
+    apply=0 args=() keep_pids=()
+    while (($#)); do
+      case $1 in
+        --apply) apply=1 ;;
+        --keep)
+          [[ ${2-} =~ ^[0-9]+$ ]] || usage
+          keep_pids+=("$2")
+          shift
+          ;;
+        *) args+=("$1") ;;
+      esac
+      shift
     done
     ((${#args[@]} >= 1 && ${#args[@]} <= 2)) || usage
     handover "${args[0]}" "$(terminal "${args[1]-}")" "$apply"

@@ -147,9 +147,13 @@ integrity_re='^ *"integrity": "sha512-[A-Za-z0-9+/]{86}==",?$'
 # scan_kind <kind> <denylist 1|0> <git grep args>: one git grep; reports each hit as
 # file:line: kind. The hit's text is read only to apply the integrity exemption.
 scan_kind() {
-  local kind=$1 deny=$2 path lineno text
+  local kind=$1 deny=$2 path lineno text rc=0
   shift 2
-  local errs=$tmp/grep-err
+  local errs=$tmp/grep-err hits=$tmp/hits
+  # git grep: 0 a match, 1 no match (clean), above 1 an error: the tree is not checked.
+  # shellcheck disable=SC2310 # the status is read on the next line
+  scan -n -z -I "$@" >"$hits" 2>"$errs" || rc=$?
+  ((rc <= 1)) || die "a scan failed (exit $rc); the tree is not checked"
   while IFS= read -r -d '' path && IFS= read -r -d '' lineno && IFS= read -r text; do
     [[ $mode != rev ]] || path=${path#"$rev":}
     if [[ $deny == 1 && ($path == package-lock.json || $path == app/package-lock.json) ]] \
@@ -157,7 +161,7 @@ scan_kind() {
       continue
     fi
     report "$(printf '%q' "$path"):$lineno: $kind"
-  done < <(scan -n -z -I "$@" 2>"$errs")
+  done <"$hits"
   if [[ -s $errs ]]; then
     unreadable=1
     printf 'scrub-check: cannot read the file(s) below; the check cannot call them clean\n' >&2
@@ -177,11 +181,13 @@ done <"$tmp/patterns"
 
 # A private item in a path: one grep over the file list for the denylist, one for each kind.
 name_hits() {
-  local kind=$1 name
+  local kind=$1 name rc=0
   shift
+  grep -z "$@" <"$tmp/files" >"$tmp/name-hits" || rc=$?
+  ((rc <= 1)) || die "a file-name scan failed (exit $rc); the tree is not checked"
   while IFS= read -r -d '' name; do
     report "$(printf '%q' "$name"): file name: $kind"
-  done < <(grep -z "$@" <"$tmp/files" || true)
+  done <"$tmp/name-hits"
 }
 if [[ -s $tmp/deny ]]; then
   name_hits "denylist entry" -i -F -f "$tmp/deny"
@@ -193,35 +199,59 @@ while IFS=$'\t' read -r kind regex; do
 done <"$tmp/patterns"
 
 # A binary file: one that has content but that -I skips. Not on the allow-list: refuse.
-# shellcheck disable=SC2310 # no match is exit 1; a read error already refused above
-scan -l -z -a -e '^' >"$tmp/all-content" 2>/dev/null || true
-# shellcheck disable=SC2310 # same
-scan -l -z -I -e '^' >"$tmp/text-content" 2>/dev/null || true
+# Each step's status is read: a missing sort or comm must not read as "no binary file".
+list_files() { # list_files <out> <git grep args>: the files with content, NUL-separated; 1 (none) is an empty list
+  local out=$1 rc=0
+  shift
+  # shellcheck disable=SC2310 # same
+  scan -l -z "$@" -e '^' >"$out" 2>"$tmp/list-err" || rc=$?
+  ((rc <= 1)) || die "a scan failed (exit $rc); the tree is not checked"
+}
+list_files "$tmp/all-content" -a
+list_files "$tmp/text-content" -I
+sort -z "$tmp/all-content" >"$tmp/all-sorted"
+sort -z "$tmp/text-content" >"$tmp/text-sorted"
+comm -z -23 "$tmp/all-sorted" "$tmp/text-sorted" >"$tmp/binary-content"
 while IFS= read -r -d '' path; do
   [[ $mode != rev ]] || path=${path#"$rev":}
   if ! grep -q -x -F -e "$path" "$binary_ok"; then
     report "$(printf '%q' "$path"): binary file; check it by hand and list it in .scrub-binary-ok"
   fi
-done < <(comm -z -23 <(sort -z "$tmp/all-content") <(sort -z "$tmp/text-content"))
+done <"$tmp/binary-content"
 
-# A symlink in the worktree is its target path, and git grep does not read it: check the target text.
-if [[ $mode == worktree ]]; then
-  while IFS= read -r -d '' f; do
-    [[ -L $f ]] || continue
-    shown=$(printf '%q' "$f")
-    readlink -- "$f" >"$tmp/blob"
-    if [[ -s $tmp/deny ]] && grep -q -i -F -f "$tmp/deny" "$tmp/blob"; then
-      report "$shown:1: denylist entry"
+# A symlink is its target path, and git grep does not read it: check the target text. In a rev, the target is the link's blob.
+check_target() { # check_target <path> <file with the target text>
+  local shown kind regex
+  shown=$(printf '%q' "$1")
+  if [[ -s $tmp/deny ]] && grep -q -i -F -f "$tmp/deny" "$2"; then
+    report "$shown:1: denylist entry"
+  fi
+  while IFS=$'\t' read -r kind regex; do
+    case=(-i)
+    [[ $kind != "home path" ]] || case=()
+    if grep -q "${case[@]}" -E -e "$regex" "$2"; then
+      report "$shown:1: $kind"
     fi
-    while IFS=$'\t' read -r kind regex; do
-      case=(-i)
-      [[ $kind != "home path" ]] || case=()
-      if grep -q "${case[@]}" -E -e "$regex" "$tmp/blob"; then
-        report "$shown:1: $kind"
-      fi
-    done <"$tmp/patterns"
-  done <"$tmp/files"
-fi
+  done <"$tmp/patterns"
+}
+case $mode in
+  worktree)
+    while IFS= read -r -d '' f; do
+      [[ -L $f ]] || continue
+      readlink -- "$f" >"$tmp/blob"
+      check_target "$f" "$tmp/blob"
+    done <"$tmp/files"
+    ;;
+  rev)
+    git ls-tree -r -z "$rev" >"$tmp/entries"
+    while IFS= read -r -d '' rec; do
+      [[ $rec == 120000\ * ]] || continue
+      meta=${rec%%$'\t'*}
+      git cat-file blob "${meta##* }" >"$tmp/blob" 2>/dev/null || die "cannot read a symlink in $rev"
+      check_target "${rec#*$'\t'}" "$tmp/blob"
+    done <"$tmp/entries"
+    ;;
+esac
 if ((unreadable)); then
   printf 'scrub-check: a file could not be read, so the tree is not checked\n' >&2
   exit 2

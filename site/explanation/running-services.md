@@ -31,8 +31,7 @@ checkout. Its install command refuses to run when the export is missing.
 
 A service that runs from a working checkout runs whatever that checkout holds.
 On 17 Nov 2026 the watcher ran from the working checkout. The checkout sat
-detached at an old commit, so merged fixes did not run. The first fix
-([#392](https://github.com/komputa-io/komputa-practice/pull/392)) gave the
+detached at an old commit, so merged fixes did not run. The first fix gave the
 watcher a clone that follows `main`. That was no better: `main` is not the
 release, and every other service ran the export. One rule for every service
 means none of them drifts onto stale or unreleased code.

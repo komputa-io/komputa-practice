@@ -10,8 +10,8 @@
 #   - comments "Gone in SHA" on the issue of a cluster that has gone, and closes it;
 #   - edits the standing "Deslop nightly" issue (creates it once, labelled `tracking`, so
 #     Sitrep Live keeps it off its Work board). The `tracking` label must exist: on GitHub
-#     create it in the repo; on OneDev the issue gets Type: tracking and Triage: needs-triage,
-#     so add that value to the Type field (without it the issue is filed with Triage only,
+#     create it in the repo (scripts/forge-setup.sh does); on OneDev the issue gets Type: tracking
+#     and keeps Triage: needs-triage, so add that value to the Type field (without it the issue is filed with Triage only,
 #     with a WARNING).
 # A cluster over the night's cap is baselined and never filed later; so is every
 # cluster of a first run, and of the first run after embeddings are turned on.
@@ -32,7 +32,9 @@ usage() {
   exit 2
 }
 
-readonly CAP=3 FLOOR=300 LABEL=needs-triage TRACKING=tracking
+# shellcheck source=forge/vocab.sh
+source "$(dirname "${BASH_SOURCE[0]}")/forge/vocab.sh"
+readonly CAP=3 FLOOR=300
 report='' state='' forge='' sha='' post=0
 while (($# > 0)); do
   case "$1" in
@@ -93,6 +95,7 @@ cluster_body() { # one cluster as JSON on stdin
   read -r path from to < <(jq -r '.occurrences[0] | "\(.path) \(.start_line) \(.end_line)"' <<<"$c")
   printf '\nThe duplicated lines, from the first location:\n\n~~~~\n%s\n~~~~\n\n**Suggested merge.** %s\n' \
     "$(sed -n "${from},$((to < from + 14 ? to : from + 14))p" "$path" 2>/dev/null)" "$(suggest "$(jq -r .kind <<<"$c")")"
+  printf '\nEstimate: S (S–M). Basis: a machine-filed duplicate; one extraction, as in a typical Deslop cluster.\n'
 }
 standing_body() { # the number of issues filed tonight
   jq -r --arg sha "$sha" --argjson filed "$1" '
@@ -111,10 +114,12 @@ if ((! post)); then
 fi
 
 # Each forge: list_marked prints "KEY<TAB>NUMBER<TAB>STATE" for every issue with a
-# marker, closed ones too; then create (a third argument "plain" swaps the
-# needs-triage label for tracking, for the standing issue), edit, close (with a comment) by number.
+# marker, closed ones too; then create (a third argument "plain" is the standing issue: on
+# GitHub it gets the tracking label instead of needs-triage; on OneDev it gets Type: tracking
+# and keeps Triage: needs-triage), edit, close (with a comment) by number.
 if [[ "$forge" == github ]]; then
   repo=${GITHUB_REPOSITORY:?set GITHUB_REPOSITORY}
+  LABEL=$(vocab triage needs-triage github) TRACKING=$(vocab type tracking github)
   list_marked() {
     gh api --paginate "repos/$repo/issues?state=all&per_page=100" | jq -r '.[] | select(.pull_request == null)
       | (.body // "" | capture("<!-- deslop-(?<k>cluster: [0-9a-f]+|nightly) -->")? // empty) as $m | "\($m.k)\t\(.number)\t\(.state)"'
@@ -131,6 +136,7 @@ if [[ "$forge" == github ]]; then
     gh api -X PATCH "repos/$repo/issues/$1" -f state=closed >/dev/null
   }
 else
+  triage=$(vocab triage needs-triage onedev) tracking=$(vocab type tracking onedev)
   : "${ODEV_HOST:?set ODEV_HOST}" "${ODEV_PROJECT:?set ODEV_PROJECT}" "${ODEV_TOKEN:?set ODEV_TOKEN}"
   # The token goes in a header read from a file descriptor, so it is on no command line.
   api() {
@@ -159,13 +165,13 @@ else
   create_issue() {
     local pid fields
     pid=$(api "projects/ids/$ODEV_PROJECT")
-    fields=$(jq -nc --arg l "$LABEL" '{Triage: $l}')
+    fields=$(jq -nc --arg k "${triage%%=*}" --arg v "${triage#*=}" '{($k): $v}')
     # The standing issue also gets Type: tracking; the board's tracking rule wins over Triage.
     # A project whose Type field has no such value refuses it: file with Triage only and say so.
     if [[ "${3:-}" == plain ]]; then
       # shellcheck disable=SC2310 # the failure is handled here, on purpose
-      post_issue "$1" "$2" "$(jq -nc --arg l "$LABEL" --arg t "$TRACKING" '{Triage: $l, Type: $t}')" "$pid" 2>/dev/null && return 0
-      printf 'deslop-issues: WARNING the project has no Type value %s (or refused it); filing with Triage only\n' "$TRACKING" >&2
+      post_issue "$1" "$2" "$(jq -nc --arg k "${triage%%=*}" --arg v "${triage#*=}" --arg tk "${tracking%%=*}" --arg tv "${tracking#*=}" '{($k): $v, ($tk): $tv}')" "$pid" 2>/dev/null && return 0
+      printf 'deslop-issues: WARNING the project has no %s value (or refused it); filing with Triage only\n' "$tracking" >&2
     fi
     # A project without the Triage field (or value) refuses it: file without it and say so.
     # shellcheck disable=SC2310 # the failure is handled here, on purpose

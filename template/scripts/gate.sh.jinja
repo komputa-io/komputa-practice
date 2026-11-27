@@ -125,16 +125,17 @@ if [[ "$mode" != fast ]]; then
 fi
 
 # Every branch is <kind>/<name>, so pull requests can be counted by kind: kinds feat fix docs refactor chore perf test
-# ci prune, then lower-case words joined by -, the issue number first when there is one (fix/312-spec-drift). Bots name
+# ci prune, then lower-case words joined by -. A feat or fix branch starts with its issue number, so its pull request
+# links to its issue (fix/312-spec-drift); the other kinds may carry one. Bots name
 # their own (dependabot/, renovate/). The branch: GATE_BRANCH, else a GitHub pull request's, else the one checked out.
 # The default branch, main, master and a detached checkout (a CI merge preview) are not judged. It runs on each commit (--fast) and in CI
-# wherever the shell section runs. komputa-practice holds the same rule in hooks/block-branch-name.sh.
+# wherever the shell section runs. komputa-practice holds the same rule in gates/block-branch-name.sh.
 if [[ "$mode" == fast || " ${only[*]} " == *" shell "* ]]; then
   branch=${GATE_BRANCH:-${GITHUB_HEAD_REF:-$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)}}
   kinds='feat|fix|docs|refactor|chore|perf|test|ci|prune'
   if [[ -n "$branch" && "$branch" != main && "$branch" != master && "$branch" != {{ default_branch }} ]] \
-    && ! [[ "$branch" =~ ^(($kinds)/[a-z0-9]+([.-][a-z0-9]+)*|(dependabot|renovate)/.+)$ ]]; then
-    printf "gate: branch '%s' is not <kind>/<name>. Use one of %s, then lower-case words joined by -, with the issue number first when there is one: fix/312-spec-drift. Rename it: git branch -m <kind>/<name>\n" \
+    && ! [[ "$branch" =~ ^((feat|fix)/[0-9]+-[a-z0-9]+([.-][a-z0-9]+)*|(docs|refactor|chore|perf|test|ci|prune)/[a-z0-9]+([.-][a-z0-9]+)*|(dependabot|renovate)/.+)$ ]]; then
+    printf "gate: branch '%s' is not <kind>/<name>. Use one of %s, then lower-case words joined by -. A feat or fix branch starts with its issue number: fix/312-spec-drift. Rename it: git branch -m <kind>/<name>\n" \
       "$branch" "${kinds//|/ }" >&2
     exit 1
   fi
@@ -465,7 +466,7 @@ if [[ "$mode" == fast ]]; then
     fi
   done < <(staged)
   if ((over > 0)); then
-    printf 'gate: allowed. Open a refactor issue on the forge at high priority for each file above, unless one is open: split it, one module for each concern, and tests in their own file (house-architecture, large files)\n' >&2
+    printf 'gate: allowed. Open a refactor issue on the forge at high priority, untriaged, with an Estimate line, for each file above, unless one is open: split it, one module for each concern, and tests in their own file (house-architecture, large files)\n' >&2
   fi
   if ((changed)); then
     for f in "${!listed[@]}"; do
@@ -657,7 +658,7 @@ if [[ -n "${want[typescript]-}" ]]; then
       npx --no-install tsc --noEmit
       npx --no-install eslint --max-warnings 0 .
       npx --no-install prettier --check .
-      timed vitest npx --no-install vitest run
+      timed vitest npx --no-install vitest run --passWithNoTests
       ;;
   esac
   cd "$root"
@@ -878,14 +879,19 @@ if [[ -n "${want[shell]-}" ]]; then
     done
 {%- endif %}
 {%- if pstack_plugin and kind in ["app", "cli"] %}
-    # pstack, scoped by tier: an app or a command-line tool enables the plugin and
-    # starts each session with .claude/pstack-mandate.md (the template seeds both).
-    for want in '"{{ pstack_plugin }}": true' 'pstack-mandate.md'; do
-      if ! grep -qF -- "$want" .claude/settings.json 2>/dev/null; then
-        printf 'gate: .claude/settings.json needs %s, as the template seeds it (pstack for tier 2 and 3 work)\n' "$want" >&2
-        hits=$((hits + 1))
-      fi
-    done
+    # pstack, scoped by tier: an app or a command-line tool enables the plugin, and
+    # each session loads .claude/pstack-mandate.md: CLAUDE.md imports it (Claude Code
+    # and the Pi adapter expand the import), or, in a project made before the import,
+    # a SessionStart hook in .claude/settings.json prints it.
+    if ! grep -qF -- '"{{ pstack_plugin }}": true' .claude/settings.json 2>/dev/null; then
+      printf 'gate: .claude/settings.json needs %s, as the template seeds it (pstack for tier 2 and 3 work)\n' '"{{ pstack_plugin }}": true' >&2
+      hits=$((hits + 1))
+    fi
+    if ! grep -qx -- '@\.claude/pstack-mandate\.md[[:space:]]*' CLAUDE.md 2>/dev/null \
+      && ! grep -qF -- 'pstack-mandate.md' .claude/settings.json 2>/dev/null; then
+      printf 'gate: CLAUDE.md needs the line @.claude/pstack-mandate.md, as the template seeds it (pstack for tier 2 and 3 work)\n' >&2
+      hits=$((hits + 1))
+    fi
 {%- endif %}
 {%- if versioned %}
     # One semver version with one source (house-architecture, versioning).

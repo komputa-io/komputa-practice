@@ -34,6 +34,8 @@
 set -Eeuo pipefail
 shopt -s inherit_errexit
 trap 'printf "%s: line %d: %s exited %d\n" "${0##*/}" "$LINENO" "$BASH_COMMAND" "$?" >&2' ERR
+# shellcheck source=vocab.sh
+source "$(dirname "${BASH_SOURCE[0]}")/vocab.sh"
 die() {
   printf 'forge: %s\n' "$*" >&2
   exit 1
@@ -229,11 +231,16 @@ issue_marked() {
 # A machine-filed issue is not triaged yet. A OneDev that requires the Triage
 # field refuses an issue without it; one without Priority=Major or Triage
 # refuses those. So each set below is tried in turn, and each refusal is shown.
-TRIAGE='"Triage": "needs-triage"'
+field_json() { # GROUP WORD: the vocabulary's "Field=Value" as a JSON member
+  local cell
+  cell=$(vocab "$1" "$2" onedev)
+  printf '"%s": "%s"' "${cell%%=*}" "${cell#*=}"
+}
+TRIAGE=$(field_json triage needs-triage)
 
 issue_create_high() {
   check
-  new_issue "$1" "$2" false "{\"Priority\": \"Major\", $TRIAGE}" "{$TRIAGE}" '{}'
+  new_issue "$1" "$2" false "{$(field_json priority high), $TRIAGE}" "{$TRIAGE}" '{}'
 }
 
 new_issue() { # title, description, confidential (true or false), then field sets as JSON to try in turn

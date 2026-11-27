@@ -37,6 +37,8 @@ Without it, the hook names `<secret-tool>` in its message.
 
 Run `/pstack:setup-pstack` again, or edit the role's line in `~/.claude/pstack-models.md`. A worker runs on the model that its role line names.
 
+To change a model for one repo only, commit a `.claude/models.md` in that repo, in the same line format. Its line for a role wins over the global sheet. The value `local` runs the role on a local model, and falls back to the global line when that model is down or busy. See [Model selection](/explanation/model-selection) for the settings file it needs.
+
 ## Change a template answer
 
 Change the answer in `.copier-answers.yml`, then run `copier update` in the repo, so the files that the answer shapes change too:
@@ -52,10 +54,10 @@ A gate budget rises only with a reason in `gate_budget_reason`.
 The linked skills and the imported rules change at once. The hooks are copies: copy them again, then check them.
 
 ```sh
-~/Code/komputa-practice/hooks/check-live.sh
+~/Code/komputa-practice/gates/check-live.sh
 ```
 
 ## Next steps
 
 - [Template questions](/reference/template-questions): every answer `.copier-answers.yml` can hold.
-- [Hooks](/reference/hooks): what each guard hook refuses.
+- [Gates](/reference/gates): what each guard hook refuses.

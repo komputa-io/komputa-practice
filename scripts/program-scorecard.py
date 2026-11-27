@@ -7,7 +7,7 @@
 A pull request is a first-parent commit on the branch that names it: a merge commit "Merges PR #7 from fix-3"
 (OneDev) or "Merge pull request #7 from owner/fix-3" (GitHub), whose branch name gives the kind, or a squash
 commit "fix(verify): keep the pid (#7)", whose conventional-commit type gives the kind. The default kinds are
-the branch kinds of hooks/block-branch-name.sh: build (feat... or pr-<n>), fix, docs, refactor,
+the branch kinds of gates/block-branch-name.sh: build (feat... or pr-<n>), fix, docs, refactor,
 chore (chore... or ci...), perf, test and prune; each other name is "other". Lines are split by path:
 test (tests/, /tests/, .test.), source (under --src, default src/) and other. A path that matches --skip is left
 out (default: migrations, lock files and an `archive/` folder).
@@ -38,7 +38,7 @@ SUBJECT = re.compile(r"Merges PR #(\d+) from (\S+)|Merge pull request #(\d+) fro
 SQUASH = re.compile(r"\(#(\d+)\)$")
 # A squash merge keeps no branch name: "feat(today): …" gives "feat".
 TYPE = re.compile(r"^([a-z]+)(\([^)]*\))?!?:")
-# The branch kinds hooks/block-branch-name.sh enforces: <kind>/<name>. A feat branch is a build; pr-<n> is OneDev's.
+# The branch kinds gates/block-branch-name.sh enforces: <kind>/<name>. A feat branch is a build; pr-<n> is OneDev's.
 KINDS = [
     "build=^pr-\\d|^feat",
     "fix=^fix",

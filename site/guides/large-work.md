@@ -10,7 +10,7 @@ Use this guide for work that needs many pull requests: a new app, a large featur
 ## Before you start
 
 - You know how to [build one change](/guides/build-a-change).
-- The repo has the project template. A new project starts from it: `uvx --exclude-newer "7 days" copier copy --data-file <environment.yml> https://github.com/komputa-io/komputa-practice.git <new-repo>`.
+- The repo has the project template. A new project starts from it: `uvx --exclude-newer "7 days" copier copy --trust --data-file <environment.yml> https://github.com/komputa-io/komputa-practice.git <new-repo>`.
 
 ## Steps
 

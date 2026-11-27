@@ -22,7 +22,7 @@ case $1 in
     ;;
   get) v="STUB_GET_$2" && printf '%s' "${!v:-$STUB_GET}" ;;
   kill | rm) exit 0 ;;
-  read) printf '%s' "${STUB_READ-}" ;;
+  read) if [[ $* == *--json* ]]; then jq -nc --arg t "${STUB_READ-}" '{text:$t,complete:true}'; else printf '%s' "${STUB_READ-}"; fi ;;
   send) exit "${STUB_SEND_RC:-0}" ;;
   label) exit 0 ;;
   run) [[ -z ${STUB_RUN_FAIL-} ]] || exit 1; printf '{"address":"t8"}' ;;
@@ -53,6 +53,11 @@ lacks() { ! grep -q -- "$1" "$2"; }
 alerts() { [[ $([[ -f $T/alerts ]] && wc -l <"$T/alerts" || echo 0) == "$1" ]]; }
 
 LS='{"terminals":[{"address":"t7"}]}'
+# What hc read shows: Claude Code's input box with a mode footer. A send needs the empty line (T3).
+rule=$(printf '─%.0s' {1..40})
+box() { printf '%s\n❯\u00a0%s\n%s\n  repo main  ctx %sk\n  ⏵⏵ bypass permissions on (shift+tab to cycle)\n' "$rule" "${1-}" "$rule" "${2-1}"; }
+export STUB_READ
+STUB_READ=$(box)
 now=$(date +%s%3N)
 # get STATE STATUS MINUTES_AGO [LABELS_JSON]: what hc get says about t7.
 get() { jq -nc --arg st "$1" --arg s "$2" --argjson ms "$((now - $3 * 60000))" --argjson l "${4:-{\}}" \
@@ -97,12 +102,44 @@ ok "an ended session is an alert" alerts 1
 # A send that does not go through is not counted.
 STUB_SEND_RC=1 STUB_GET=$(get live "done" 40) watch pass --apply
 ok "a failed send is not counted" not_logged '^label t7 watch.nudges'
+# A draft, a `!` line, a menu or an unreadable screen gets no send (T3): typed text would join the draft or run in a shell.
+for shown in "$(box 'hello')" "$(box '! touch pw')" "$(printf '  Select model\n  ❯ 3.  Fable 5.2\n  Enter to save · Esc to cancel\n')" ''; do
+  STUB_READ=$shown STUB_GET=$(get live "done" 40) watch pass --apply
+  ok "no nudge into a pane that shows: ${shown:0:30}" not_logged '^send'
+  ok "that nudge is not counted" not_logged '^label t7 watch.nudges'
+  STUB_READ=$(box '' 260) STUB_GET=$(get live "done" 40) watch pass --apply
+  ok "an empty box takes the handoff request again" logged '^send t7'
+done
+STUB_READ=$(box '! touch pw' 260) STUB_GET=$(get live working 5) watch pass --apply
+ok "no handoff request into a draft" not_logged '^send'
+ok "the refusal is one line on stderr" grep -q 'nothing typed' "$T/out"
+# A Pi pane never gets `hc send`: the text goes to its reporter as a reply file, or nowhere.
+mkdir -p "$T/home/.sitrep-live/pi-sessions"
+pi_get() { jq -nc --arg ms "$((now - 2400000))" '{address:"t7", state:"live", status:{state:"done"}, status_ms:($ms|tonumber), foreground:{argv:["pi"], pid:4242}, labels:{watch:"on"}}'; }
+STUB_GET=$(pi_get) HOME=$T/home watch pass --apply
+ok "a Pi pane with no reporter gets no hc send" not_logged '^send'
+ok "a Pi pane with no reporter is not nudged" not_logged '^label t7 watch.nudges'
+echo '{"sessionId":"s-9"}' >"$T/home/.sitrep-live/pi-sessions/4242.json"
+(timeout 20 bash -c 'until [[ -f "$1" ]]; do sleep 0.1; done; id=$(jq -r .id "$1"); printf "{\"id\":\"%s\",\"ok\":true}" "$id" >"$2"' _ "$T/home/.sitrep-live/pi-sessions/4242.reply.json" "$T/home/.sitrep-live/pi-sessions/4242.reply.done.json") &
+STUB_GET=$(pi_get) HOME=$T/home watch pass --apply
+wait
+ok "a Pi reporter that takes it counts the nudge" logged '^label t7 watch.nudges=1$'
+ok "a Pi nudge is a reply file, not hc send" not_logged '^send'
+# A request already in the slot (an operator's answer pi-reporter has not taken) and its outcome stay as they are: the nudge yields.
+pis="$T/home/.sitrep-live/pi-sessions"
+echo '{"id":"answer-1","sessionId":"s-9","text":"yes"}' >"$pis/4242.reply.json"
+echo '{"id":"answer-0","ok":true}' >"$pis/4242.reply.done.json"
+STUB_GET=$(pi_get) HOME=$T/home watch pass --apply
+ok "a nudge does not replace a waiting answer" grep -q '"id":"answer-1"' "$pis/4242.reply.json"
+ok "a nudge leaves the outcome file" grep -q '"id":"answer-0"' "$pis/4242.reply.done.json"
+ok "a nudge that yields is not counted" not_logged '^label t7 watch.nudges'
+ok "it says a reply waits" grep -q 'a reply waits for this Pi' "$T/out"
 # When hc does not answer, nothing is decided and the pass still exits 0.
 LS='' STUB_GET=$(get live "done" 40) watch pass --apply
 ok "a pass with hc down exits 0" test $? = 0
 ok "a pass with hc down sends nothing" not_logged '^send'
 # A context past the cap: one request for a handoff, in place of the idle nudge; once, not on every pass.
-screen() { printf '❯ \n  repo main  ctx %sk\n' "$1"; }
+screen() { box '' "$1"; }
 STUB_READ=$(screen 260) STUB_GET=$(get live working 5) watch pass --apply
 ok "a big context is asked for a handoff" logged "^send t7 \[practice-watch\] This session's context is 260k tokens"
 ok "the handoff request is recorded" logged '^label t7 watch.handoff=260k$'
@@ -113,6 +150,10 @@ STUB_READ=$(screen 300) STUB_GET=$(get live working 5 '{"watch.handoff":"260k"}'
 ok "the handoff request is sent once" not_logged '^send'
 STUB_READ=$(screen 240) STUB_GET=$(get live working 5) watch pass --apply
 ok "a context under the cap is left alone" not_logged '^send'
+# Pi's footer shows the window percent, not "ctx NNNk": 26.3%/1.0M is 263k.
+STUB_READ=$(printf '  repo main\n  26.3%%/1.0M  model\n') STUB_GET=$(get live working 5) watch pass
+ok "a Pi footer past the cap is read as 263k" grep -q 'would ask for a handoff (context 263k' "$T/out"
+
 # handover: a fresh session in the old one's folder, space and tab, with its command and the handoff; the old one
 # leaves the watch only once the fresh one has started.
 touch "$T/handoff.md"
@@ -141,6 +182,68 @@ STUB_GET=$launched STUB_GET_t8='{"state":"finished","exit_code":1}' STUB_READ="e
 ok "a fresh session that dies at start leaves the old session on the watch" not_logged '^label t7'
 ok "a fresh session that dies at start says so, with what it said" grep -q "did not stay up.*t7 stays on the watch" "$T/out"
 ok "the dead start's own words are shown" grep -q "unknown option" "$T/out"
+# handover stops the old agent's leftover shells (bash -c source .../shell-snapshots/...) and their trees, by PID, and only those:
+# not the shell the handover runs in, not a --keep one, not an unrelated process.
+mkdir "$T/shell-snapshots"
+mkfifo "$T/go"
+printf 'sleep 300 &\n' >"$T/shell-snapshots/a.sh"
+printf 'bash -c "sleep 302; :" &\n' >"$T/shell-snapshots/b.sh"
+cat >"$T/shell-snapshots/c.sh" <<EOF
+sleep 1
+export PATH=$T/bin:\$PATH STUB_LOG=$T/log STUB_ALERTS=$T/alerts STUB_LS='$LS' XDG_RUNTIME_DIR=$T WATCH_START_WAIT=0 STUB_GET_t8='{"state":"live"}'
+export STUB_GET=\$(jq -nc --argjson p "\$AG" '{state:"live",cwd:"/repo",foreground:{pid:\$p,argv:["claude"]},labels:{}}')
+$DIR/practice-watch handover $T/handoff.md t7 --keep "\$(pgrep -P "\$AG" -f 'a\.sh')" --apply >$T/out2 2>&1
+touch $T/c.done
+EOF
+cat >"$T/agent.sh" <<EOF
+export AG=\$\$
+for x in a b; do bash -c "source $T/shell-snapshots/\$x.sh; wait" & done
+read -r <$T/go
+bash -c "source $T/shell-snapshots/c.sh; wait" &
+wait
+EOF
+sleep 301 &
+U=$!
+bash "$T/agent.sh" &
+AGENT=$!
+sleep 1
+A=$(pgrep -P "$AGENT" -f 'a\.sh') B=$(pgrep -P "$AGENT" -f 'b\.sh') AS=$(pgrep -P "$A") BS=$(pgrep -P "$B")
+BG=$(pgrep -P "$BS")
+STUB_GET=$(jq -nc --argjson p "$AGENT" '{state:"live",cwd:"/repo",foreground:{pid:$p,argv:["claude"]},labels:{}}') watch handover "$T/handoff.md" t7
+ok "a handover dry run lists the leftover shells" grep -q "would stop $A: .*bash -c source .*a.sh" "$T/out"
+ok "a handover dry run stops nothing" kill -0 "$A" "$B" "$AS" "$BS"
+echo >"$T/go"
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  [[ -e $T/c.done ]] && break
+  sleep 0.5
+done
+ok "handover stops a leftover shell" grep -q "stopped $B: " "$T/out2"
+ok "handover stops the shell, its child and its grandchild" bash -c 'for p; do ! kill -0 "$p" 2>/dev/null || exit 1; done' _ "$B" "$BS" "$BG"
+ok "handover keeps a --keep tree" kill -0 "$A" "$AS"
+ok "handover leaves an unrelated process alone" kill -0 "$U"
+ok "handover leaves its own shell running" test -e "$T/c.done"
+pkill -P "$A"
+pkill -P "$AGENT"
+kill "$A" "$AGENT" "$U" 2>/dev/null || true
+
+# Pi leads. Pi's options differ: a value option keeps its value, a resume option goes with its id, and an option Pi is not
+# known to take (an extension's) refuses the handover. Its tool shells look like its other children, so none is stopped.
+pi_argv() { jq -nc --argjson a "$1" --argjson p "${2:-null}" '{state:"live", foreground:{argv:$a, cwd:"/repo", pid:$p}, labels:{}}'; }
+STUB_GET=$(pi_argv '["/x/pi","--model","m","-c","--session","abc","--no-session","Old prompt","- a line"]') STUB_GET_t8='{"state":"live"}' watch handover "$T/handoff.md" t7 --apply
+ok "a Pi handover keeps its options and values, drops the resume and the old prompt" logged "^run --json --bg --no-parent --cwd /repo --label watch=on --label lead=1 --label lead.from=t7 -- /x/pi --model m --no-session Continue the work from the handoff at $T/handoff.md. Read it first. This session is on the practice watch.$"
+STUB_GET=$(pi_argv '["/x/pi","--pstack-depth","2"]') watch handover "$T/handoff.md" t7 --apply
+ok "a Pi handover with an option Pi is not known to take is refused, naming it" grep -q 'option --pstack-depth is not one' "$T/out"
+ok "a refused Pi handover says the old session stays" grep -q 't7 stays on the watch' "$T/out"
+ok "a refused Pi handover starts nothing and leaves the old session on the watch" not_logged '^run\|^label t7'
+bash -c 'sleep 303 & wait' &
+PIAG=$!
+sleep 0.5
+PIC=$(pgrep -P "$PIAG")
+STUB_GET=$(pi_argv '["/x/pi"]' "$PIAG") STUB_GET_t8='{"state":"live"}' watch handover "$T/handoff.md" t7 --apply
+ok "a Pi handover lists its leftover children by PID and stops none" grep -q "not stopped.*$PIC: sleep 303" "$T/out"
+ok "a Pi handover leaves its children running" kill -0 "$PIC"
+kill "$PIC" "$PIAG" 2>/dev/null || true
+
 # An old session (from a handover) closes once it has been idle for WATCH_CLOSE_H hours (default 3), and not while a
 # terminal it started still runs. t7 is the watched lead; t5 is the old one.
 old() { jq -nc --argjson ms "$((now - $1 * 60000))" '{address:"t5", state:"live", status:{state:"done"}, status_ms:$ms, labels:{"watch.old":"1"}}'; }
@@ -188,6 +291,10 @@ ok "an agent restarted in an opted-out pane is watched, with its own pid" logged
 ok "the same agent that opted out stays out" not_logged '^label a7 '
 ok "a labelled pane with no pid gets the current one and keeps its label" logged '^label a8 watch.pid=300$'
 unset STUB_LS_LIVE STUB_GET_a1 STUB_GET_a2 STUB_GET_a3 STUB_GET_a4 STUB_GET_a5 STUB_GET_a6 STUB_GET_a7 STUB_GET_a8
+
+# A pass watches a live top-level Pi session too.
+STUB_LS_LIVE='{"terminals":[{"address":"p1"}]}' STUB_GET=$(get live working 1) STUB_GET_p1=$(term p1 "" /opt/pi/pi '{}') watch pass --apply
+ok "a top-level Pi session is watched as the lead" logged '^label p1 watch=on watch.nudges=0 watch.alerted= watch.handoff= lead=1 watch.pid=$'
 
 # watcherctl: a dry run writes nothing; install writes both units for the release export and refuses without it; uninstall removes them.
 mkdir -p "$T/runner/current/watcher"
