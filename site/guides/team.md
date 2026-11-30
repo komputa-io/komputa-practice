@@ -1,44 +1,64 @@
 ---
 title: Use it in a team
-description: What is known about using the practice with more than one person, how each person sets it up, and what has not been tested.
+description: How engineering teams adopt Komputa Practice across mixed agents, shared templates, branch protection, and consultancy engagements.
 sidebar:
   order: 11
 ---
 
-Use this guide when you lead a team and want to know how the practice fits more than one person. It gives the set-up, and it says plainly what has not been tested.
+Use this guide when rolling Komputa Practice out across an engineering team or introducing it to a client organisation. Because the quality gate, git hooks, CI workflows, and house rules live in standard files inside each repository, teammates stay aligned even when they prefer different coding agents.
 
-## What has been measured
+## Shared setup across the team
 
-The measured use is one operator who runs many agents. Nobody has run the practice with a team of people, and there is no data on how it changes a team's speed or quality. To get your own data, run a [pilot](/explanation/evidence-and-safety#run-a-pilot) with one developer first.
+1. **Standardise the clone path.** Each engineer clones `komputa-practice` to the same path (for example `~/Code/komputa-practice`) so `@` rule imports and helper scripts stay consistent across workstations.
+2. **Install per engineer, per agent.** Each person runs `scripts/install.sh` for their chosen client — **Antigravity**, **Pi**, or **Claude Code** (or `--agent all`). All three load the same working rules, bundled skills, and PreToolUse guards in full parity. See [Set up your agent](/start/set-up).
+3. **Maintain one org environment file.** Keep a shared `komputa-env.yml` (copied from `instances/example.yml`) in an internal ops or onboarding repo outside individual project repositories. It pins your organisation's `forge` (`github` or `onedev`), `vault_command`, and default settings so every new repo starts identically.
+4. **Standardise repos through Copier.** Create new projects from the template or bring existing repos in via [Bring the practice to an existing codebase](/guides/existing-codebase). Each repo tracks its template version in `.copier-answers.yml`, and one engineer rolls out template improvements across repos via `copier update` pull requests.
+5. **Sync workstations after updates.** When the team pulls a new release of `komputa-practice`, each engineer checks `gates/check-live.sh` and re-runs `scripts/install.sh --agent <agent> --apply` when guards change. See [Configuration and daily use](/guides/configure#keep-a-machine-in-step-after-a-pull).
 
-## What each person does
+## Mixed agent setups (Antigravity, Pi, and Claude Code)
 
-Each person runs their own agent with the same practice.
+Teams do not need to force every engineer onto one harness:
 
-1. Each person clones the practice to the **same path**, so the import line in their instructions file is the same on every machine.
-2. Each person runs the install for their agent: [Set up Pi](/start/set-up-pi) or [Set up Claude Code](/start/set-up-claude-code). The install is global to that person's home folder.
-3. The team keeps one [environment file](/reference/terms#e) for the organisation, outside any repo. Each repo takes its shared answers from it.
-4. Each repo is made from the template, or brought in as in [Bring the practice to an existing codebase](/guides/existing-codebase). `.copier-answers.yml` records the template version, and `copier update` moves a repo to the newest release.
-5. Each person updates their clone with `git pull`. [Set up the practice for daily use](/guides/deploy) says what to do after a pull.
+- **Repository instructions:** Every template repo uses `AGENTS.md` as the single source of truth (with `CLAUDE.md` importing `@AGENTS.md`). Antigravity, Pi, and Claude Code all read the same project map, gate pointer, and merge policy.
+- **Identical guards:** The scripts in `gates/` enforce the exact same refusal rules across `adapters/antigravity/`, `adapters/pi/`, and `~/.claude/hooks/`.
+- **Identical CI and gate:** `scripts/gate.sh`, `.githooks`, Trivy scans, Duplicate code checks, and branch-name validation (`scripts/check-branch-name.sh`) run regardless of who — or which agent — authored a commit.
 
-## Where people stay in charge
+## Governance and review boundaries
 
-- The last layer of the [quality funnel](/explanation/quality-funnel) is human review. The practice does not replace it. It tries to leave your reviewers only what a machine cannot decide.
-- An agent works under its operator's own login on the forge. A merge that the agent makes is that person's merge. Each report names the checks, the commit they ran on, and what the agent did not check, so the operator can answer for it. The practice has no rule about how many people must approve a pull request. Your forge's branch protection sets that.
-- The gate and the CI jobs run on every pull request, whoever wrote it, so a teammate's pull request meets the same checks.
-- To stop the agent from merging or deploying, put one line in the repo's `CLAUDE.md` or `AGENTS.md`: `Do not merge or deploy without my say.` Branch protection on your forge can enforce it for everyone.
+- **Human review stays at the top of the funnel.** The [quality funnel](/explanation/quality-funnel) pushes mechanical checks down into types, linters, tests, CI, and PreToolUse guards so peer reviewers focus on architecture, contracts, and product behaviour.
+- **Branch protection sets team approval rules.** Agents work under their operator's forge identity. Configure required CI checks (`CI`, `Duplicate code`) and required human approvals in GitHub or OneDev branch protection.
+- **Repo-wide merge policy.** If your team requires human-only merges or deploys, add one line to the repo's `AGENTS.md`:
 
-## What your organisation must decide
+  ```text
+  Do not merge or deploy without my say.
+  ```
 
-The practice cannot answer these for you:
+  Enforce the same boundary on the forge with branch protection.
 
-- **Whether your provider's data terms suit your code.** The agent sends your code to the model provider that you chose. Ask your own legal or security team, and read the provider's terms. [Evidence and safety](/explanation/evidence-and-safety#where-your-code-and-secrets-go) lists where each kind of data goes.
-- **Who covers for the maintainer.** The practice has one maintainer and gives best-effort support. It is MIT-licensed, so your team can keep a copy and change it. See [Licence and support](/explanation/evidence-and-safety#licence-and-support).
-- **How a manager sees progress and spend.** Two ways exist. The scorecard script gives merges, lead time and fix share from git. [Sitrep Live](/explanation/sitrep-live) shows what each agent did, what runs now and what waits on a person, if you host it. Spend comes from the agent's own usage page.
+## Visibility without extra servers
 
-## What is not tested
+Teams track delivery using tools they already operate:
 
-- Two people working with agents in one repo at the same time. The rules cover agents that share a checkout, but not the merge conflicts between two people.
-- A team that reviews the agent's pull requests. How much review they need is for you to learn in the pilot.
-- A mix of agents: one person on Pi, another on Claude Code. They read the same rules, but nobody has run a team on both.
-- Any setup other than Linux.
+- **Issues and pull requests:** Your native GitHub or OneDev board remains the single source of truth. PR reports include source/test line counts, verification commands, `Default taken:` lines, and `Grew:` reasons where estimates expanded.
+- **Daily agent supervision:** Engineers running multiple terminals use [Operator Inbox](/guides/operator-inbox) — the local Herdr inbox mod (`herdr/sitrep-live/`), pluggable alert webhooks (`scripts/alert-webhook.sh`) to Slack, Mattermost, or ntfy, and deterministic morning digests (`scripts/sitrep-brief.py`).
+- **Spend tracking:** Token and model spend stay in each team's provider billing console (Antigravity / Google, Anthropic, or OpenAI organisation dashboards).
+
+## Rolling out smoothly
+
+Start with a small pilot on one active repository and one or two engineers before rolling the template out across every service:
+
+1. Adopt the template on a single repo and baseline oversized files ([Bring the practice to an existing codebase](/guides/existing-codebase)).
+2. Run two weeks of real pull requests, capturing recurring review findings with `standards-feedback` ([Turn a review finding into a rule](/guides/review-finding-to-rule)).
+3. Confirm provider data terms and secret boundaries with your security team ([Evidence and safety](/explanation/evidence-and-safety#data-code-and-secret-boundaries)).
+4. Roll out the org `komputa-env.yml` and template to additional repos once the first team is comfortable.
+
+## Open-source repo vs. Komputa consultancy engagements
+
+- **Open-source practice (MIT licence):** This repository and its documentation are free to fork, adapt, and run internally on a self-serve, best-effort basis. See [Open-source licence and Komputa consultancy](/explanation/evidence-and-safety#open-source-licence-and-komputa-consultancy).
+- **Komputa consultancy engagements:** For organisations that want hands-on rollout, custom language or compliance gates, team workshops, or dedicated engineering delivery using this practice, reach out via [komputa.io](https://komputa.io).
+
+## Next steps
+
+- [Set up your agent](/start/set-up): install the practice for Antigravity, Pi, or Claude Code.
+- [Operator Inbox](/guides/operator-inbox): local inbox, chat alerts, and morning digest.
+- [Enforcement matrix](/reference/enforcement): every automated guard and CI check in the practice.

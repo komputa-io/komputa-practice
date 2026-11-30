@@ -1,11 +1,15 @@
 # Komputa Practice
 
-This repo holds the practice that Komputa uses to build software with coding
-agents. The default is one Claude Code session that plans, builds and merges
-one pull request at a time. An agent that did not write the change verifies
-each pull request that changes behaviour. The repo gives you the rules, the
-gates that refuse what must never run, the project template, and the evidence
-behind each rule.
+This repo holds the engineering practice that [Komputa](https://komputa.io) uses
+to build production software with governed AI coding agents. It is built for
+**Antigravity** as the primary agent (with full parity for **Pi** and **Claude
+Code**), and serves both engineering teams and individual operators.
+
+One session plans, builds, and opens pull requests one slice at a time; an
+independent verifier agent checks every pull request that changes behaviour;
+and deterministic guards refuse what must never run. The repo provides the
+working rules, the PreToolUse guards, the Copier project template, the house
+engineering skills, and the evidence behind each rule.
 
 ![A funnel of five layers that catch mistakes: codebase, static analysis, verification, prose and human review, with an arrow that moves each lesson up.](docs/quality-funnel.png)
 
@@ -17,12 +21,12 @@ from this repo, so each page is also a file here:
 | Start with | Page | File |
 |---|---|---|
 | What it is and why | [Introduction](https://docs.komputa.io/start) | `site/start/index.md` |
-| Install it and make a first change | [Quickstart](https://docs.komputa.io/start/quickstart) | `site/start/quickstart.md` |
-| Do a task with it | [Guides](https://docs.komputa.io/guides) | `site/guides/` |
-| The ideas and the evidence | [Explanation](https://docs.komputa.io/explanation) | `site/explanation/`, `docs/` |
+| Install for Antigravity, Pi, or Claude Code | [Set up your agent](https://docs.komputa.io/start/set-up) | `site/start/set-up.md` |
+| Install and make a first verified change | [Quickstart](https://docs.komputa.io/start/quickstart) | `site/start/quickstart.md` |
+| Step-by-step workflows | [Guides](https://docs.komputa.io/guides) | `site/guides/` |
+| Architecture, safety, and evidence | [Explanation](https://docs.komputa.io/explanation) | `site/explanation/`, `docs/` |
 | Release the template | [Release procedure](docs/release.md) | `docs/release.md` |
-| Find a naming or wording rule | [Conventions](https://docs.komputa.io/conventions) | `site/conventions/` |
-| Look something up | [Reference](https://docs.komputa.io/reference) | `site/reference/`, `rules/`, generated pages |
+| Guards, rules, conventions, and skills | [Reference](https://docs.komputa.io/reference) | `site/reference/`, `rules/`, generated pages |
 
 ## Check
 
@@ -30,17 +34,17 @@ from this repo, so each page is also a file here:
 scripts/check.sh
 ```
 
-It runs every check in this repo: the scrub check, shellcheck, shfmt, ruff and
-the shell tests. CI runs the same command. To change the practice or its docs,
-see [Contribute to the practice](https://docs.komputa.io/guides/contribute)
+It runs every check in this repo: the scrub check, shellcheck, shfmt, ruff,
+Trivy, skill validation, and the guard/adapter/watcher test suites. CI runs
+the same command alongside the Copier template tests (`cd standards && uv run --locked pytest`).
+To contribute, see [Contribute to the practice](https://docs.komputa.io/guides/contribute)
 (`site/guides/contribute.md`).
 
 ## Credits
 
 - [pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren
-  Tan's skill stack, under the MIT license. The playbooks, the model roles,
-  `poteto-mode`, `swarm`, `interrogate` and `show-me-your-work` all come
-  from pstack.
+  Tan's skill stack, under the MIT license (optional add-on for `poteto-mode`
+  and specialist workflows).
 - The [Claude Code port of pstack](https://github.com/michael-denyer/pstack-claude)
   is by Michael Denyer.
 - `gates/block-dangerous-git.sh` starts from Matt Pocock's git-guardrails

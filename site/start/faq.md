@@ -1,71 +1,73 @@
 ---
 title: FAQ
-description: Short answers to the questions people ask first, each with a link to the page that holds the detail.
+description: Direct answers to common questions about agents, guards, gates, security, languages, and team adoption.
 sidebar:
-  order: 6
+  order: 5
 ---
 
-## Do I need herdr?
+## Which agent should I use?
 
-No. [herdr](/reference/terms#h) is a terminal manager. It is for a worker in a pane that you can watch. One Claude Code session needs none of it. See [The life of a program](/explanation/life-of-a-program).
+**Antigravity** is the primary client for Komputa Practice: it ships a native plugin (`adapters/antigravity/`), built-in Terminal Sandbox isolation, native subagents, and workflows (`/grill-me`, `/plan`, `/goal`, `/schedule`). **Pi** (`adapters/pi/`) and **Claude Code** (`gates/gates.json`) are supported in full parity and run the exact same deterministic guards and working rules. See [Set up your agent](/start/set-up).
 
-## Does it work with another agent, such as Codex CLI?
+## Do I need Herdr?
 
-Partly. The house skills are plain Agent Skills, so any agent that reads skills can use them. The secret hook also reads Codex's `apply_patch`. A tool that cannot read [`@` imports](/reference/terms#a) needs the rules pasted into its own instructions. See [Set up the practice for daily use](/guides/deploy#links-or-copies).
+No. [Herdr](/reference/terms#h) is optional — use it only when you want to watch multiple parallel worker terminals side by side. A single Antigravity, Pi, or Claude Code session (including native subagents) needs none of it. See [The life of a program](/explanation/life-of-a-program).
 
-## When is there no verifier?
+## Does it work with other coding agents?
 
-A [verifier](/reference/terms#v) is a second agent that runs a pull request's checks. There is none for a tier 1 change: a fix, docs or a refactor, with nothing a user sees changing. You read the diff and the run instead. See [Build a change](/guides/build-a-change).
+Yes, partially. Every house skill follows the open Agent Skills specification (`SKILL.md`), repository instructions live in standard `AGENTS.md`, and the repo gate (`scripts/gate.sh`) and `.githooks/pre-commit` are plain Bash scripts that enforce standards regardless of which tool wrote the code. PreToolUse guard adapters are provided out of the box for Antigravity, Pi, and Claude Code.
 
-## A hook blocked something I needed. What do I do?
+## When is an independent verifier skipped?
 
-Read the `BLOCKED:` line: it says what the hook allows instead. A hook refuses only what must never run or cannot be undone. If the hook is wrong, change it in a pull request with a test; do not switch it off. See [Gates](/reference/gates).
+Tier 1 changes (documentation updates, internal refactors, or small isolated fixes with no user-visible behaviour change) run the full deterministic gate and human/lead diff review without spawning a separate verifier agent. Tier 2 (features and behaviour changes) and Tier 3 (security, billing, auth, irreversible migrations) require independent verification. See [Build a change](/guides/build-a-change).
 
-## Can I use it on a codebase without tests?
+## A guard blocked a command I needed. What do I do?
 
-Yes. The gate fails at first, and says so. Add tests that follow risk: the domain rules and the happy path of each feature first. See [Bring the practice to an existing codebase](/guides/existing-codebase).
+Read the `BLOCKED:` line — every guard explains why it refused and names the safe alternative (for example, `git push --force-with-lease=<branch>:<sha>` instead of `git push --force`, or `kill <pid>` instead of `pkill`). Never disable a guard globally; if a guard has a genuine false positive, open a PR updating the guard with a regression test. See [Guards reference](/reference/guards).
 
-## How do I update my setup after a `git pull`?
+## Can I adopt the practice on an existing codebase without tests?
 
-Linked skills and imported rules update at once. Copy the hooks again and run `gates/check-live.sh`. See [Configuration](/guides/configure#after-a-pull-of-the-practice).
+Yes. Run `copier copy` on a feature branch to seed the gate and CI without overwriting existing project files, fold any existing check scripts into `scripts/gate.local.sh`, and build test coverage incrementally around high-risk domain rules and happy paths. See [Bring the practice to an existing codebase](/guides/existing-codebase).
 
-## Which languages does it support?
+## How do I update my setup after `git pull`?
 
-The house skills cover C# and .NET, Python, TypeScript and shell scripts, plus architecture, services and delivery in any language. The project template also sets up Rust. A language gets a house skill when an active repo uses it.
+Re-run the installer for your client and check for drift:
+
+```sh
+git -C ~/Code/komputa-practice pull
+scripts/install.sh --agent antigravity --apply
+gates/check-live.sh
+```
+
+See [Configuration](/guides/configure) for details.
+
+## Which languages are supported?
+
+Bundled house skills cover **C# / .NET**, **Python**, **TypeScript / React / Next.js**, and **Bash / PowerShell**, plus language-neutral skills for **architecture**, **OpenTelemetry & resilience**, and **CI/CD delivery**. The Copier project template supports **Python**, **TypeScript**, **.NET**, **Rust**, and **Shell** (including multi-language subfolder repos).
 
 ## Can the agent merge or deploy without asking?
 
-By default it merges a pull request when every check passed, and it deploys through the repo's own deploy path. To stop that for good, put one line in the repo's `CLAUDE.md` (Claude Code) or `AGENTS.md` (Pi): `Do not merge or deploy without my say.` The rules let a repo's file forbid a merge. See [Start your own project](/guides/start-your-own-project#merge-and-deploy-you-set-the-limit).
+You control merge and deploy policy at two levels:
 
-## Which agent and which plan should I pick?
+- **Per session:** tell the agent *"Do not merge. Open the pull request and stop."* or *"Merge, but do not deploy."*
+- **Per repository:** add `Do not merge or deploy without my say.` to `AGENTS.md`, and enforce required approvals in your forge's branch protection rules.
 
-Pi is the agent the practice runs on first. Claude Code runs it too. Both work with the same rules and guards. Pi talks to the model provider that you set up in it. Claude Code signs in with a Claude subscription or an API key. The docs do not rank plans, and nobody has compared them. Start with the plan you have. [What it costs](/start/cost) shows the spend of one real run, so you can size your own, and [Choose a model](/start/set-up-claude-code#choose-a-model) says where to spend more.
+## What if a check fails or an agent stalls?
 
-## Can I use only the design part?
-
-Yes. Open Design and Claude Design have their own web pages, and you can use them with no repo. What the practice adds is the interview before the design, the chosen pages saved in the repo, and a check of the build against them. See [Design by interview](/guides/design-by-interview#get-a-design-tool-running).
-
-## How do I see the app that the agent built?
-
-Build it and serve it, or start its dev server. For the tutorial apps: `npm run build`, then `python3 -m http.server 4173 --directory out`, and open `http://localhost:4173`. Or run `npm run dev` and open the address it prints. Stage 10 of [the habit tracker tutorial](/guides/tutorial-habit-tracker#stage-10-run-it-yourself) has the steps with screenshots.
-
-## The first commit of a new TypeScript project failed. What now?
-
-Read the `Cannot find package` line. A template made before the seeded `package.json` has no packages for the hook to lint with. Run `npm install` in the project, add the dev packages that the error names, or update the template with `copier update`. A current template installs them itself. See [stage 2 of the habit tracker tutorial](/guides/tutorial-habit-tracker#stage-2-install-the-packages-then-commit).
-
-## The agent ignored the design tool I installed. Why?
-
-It decides from the words of your prompt. When you say you have no drawings, it may think that no design tool is needed. Name the tool in the prompt, for example "use Open Design" or "use the claude-design tools". Both tutorials hit this.
-
-## A check failed, or the agent stopped. What now?
-
-A failed check is normal. The agent reads it and fixes it, and the report says what it fixed. If the same check fails twice, ask the agent why before it changes more. If the agent stops or loops, interrupt it (Esc in Claude Code), ask where it stopped, and run `git status`. Merges are undone with `git revert -m 1 <merge commit>`. See [When it goes wrong](/guides/tutorial-tip-splitter#when-it-goes-wrong).
+A failing gate is expected during iteration — the agent reads the error and fixes it. If the same check fails twice, pause and ask the agent to diagnose the root cause before writing more code. Every merge is a clean merge commit (never squashed), so any bad merge reverts cleanly with `git revert -m 1 <merge-commit>`.
 
 ## Can my agent search these docs?
 
-Yes. The site serves an MCP server at `https://docs.komputa.io/mcp`. In Claude Code: `claude mcp add --transport http komputa-docs https://docs.komputa.io/mcp`. In Pi, add `"komputa-docs": { "url": "https://docs.komputa.io/mcp" }` under `mcpServers` in `~/.pi/agent/mcp.json`. The `practice-help` skill uses it to say which tier, playbook and skills fit a task. It only searches. The rules still come from the files that your agent loads and from the checks.
+Yes. `docs.komputa.io` exposes a live MCP server at `https://docs.komputa.io/mcp` (and `/llms.txt` for static index discovery):
+
+- **Antigravity:** add `https://docs.komputa.io/mcp` in your MCP settings.
+- **Pi:** add `"komputa-docs": { "url": "https://docs.komputa.io/mcp" }` under `mcpServers` in `~/.pi/agent/mcp.json`.
+- **Claude Code:** run `claude mcp add --transport http komputa-docs https://docs.komputa.io/mcp`.
+
+The `practice-help` skill uses this endpoint to recommend tiers, playbooks, and skills.
 
 ## Next steps
 
-- [Quickstart](/start/quickstart): install the practice.
-- [Guides](/guides): the tasks you do with it.
+- [Set up your agent](/start/set-up)
+- [Quickstart](/start/quickstart)
+- [Guides](/guides)

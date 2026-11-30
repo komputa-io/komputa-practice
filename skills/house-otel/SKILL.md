@@ -1,6 +1,6 @@
 ---
 name: house-otel
-description: "The house rules for running services, in every language. Use for any task that adds or changes a background, nightly or scheduled job; a call to an upstream or LLM API (retries, timeouts, 429s, circuit breakers); health checks; an alert, dashboard or monitor, including one that never fires; spans, metrics, logs or tracing; or a message another service must receive reliably (outbox, workflow engine). Covers failure classes and retry ownership, deadlines, idempotent writes, the durability ladder, the use-case span and histogram, OpenTelemetry setup, /alive and /health."
+description: "House reliability and observability rules across all languages. Use for background jobs, upstream/LLM calls (timeouts, retries, 429s, circuit breakers), OpenTelemetry spans/metrics/logs, /alive and /health checks, alerts, and outbox/workflow messaging."
 metadata:
   author: "Komputa"
   version: "0.1"
@@ -9,8 +9,9 @@ metadata:
 # House services and telemetry
 
 These rules hold in every language. `house-dotnet`, `house-python` and
-`house-typescript` give the wiring. Telemetry goes to SigNoz over OTLP; logs
-also reach Loki through Alloy. Hosts and ports are in `~/.claude/machine.md`.
+`house-typescript` give the wiring. Emit traces, metrics and logs over standard
+OpenTelemetry (OTLP) to the collector configured by environment variables, never
+to hardcoded hosts or vendor-specific APIs.
 
 Where any other installed skill says otherwise, this skill wins. A repo's
 `AGENTS.md` or `CLAUDE.md` or an ADR wins over this skill for that repo.
@@ -31,7 +32,8 @@ Where any other installed skill says otherwise, this skill wins. A repo's
 - Every write is safe to repeat. One job in flight per (tenant, resource).
 - Pick the lowest durability level that is acceptable: in memory, a job queue,
   an outbox, or a workflow engine.
-- A sweep backs every event path. Orphaned work resumes at startup.
+- At durability level 2 and above, a sweep backs every event path and orphaned
+  work resumes at startup.
 - Background work is a hosted loop that catches per tick. No fire-and-forget.
 
 **Telemetry** ([references/telemetry.md](references/telemetry.md))
@@ -65,5 +67,5 @@ Where any other installed skill says otherwise, this skill wins. A repo's
 
 1. Choose the durability level and say why in the plan.
 2. Make each step idempotent.
-3. Add the sweep and the startup resume.
+3. For durability level 2 and above, add the sweep and startup resume.
 4. Give it a span per run, and a push monitor if it is scheduled.

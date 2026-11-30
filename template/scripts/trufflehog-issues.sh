@@ -70,12 +70,16 @@ fi
 
 helper="$(dirname "${BASH_SOURCE[0]}")/forge/$forge.sh"
 [[ -x "$helper" ]] || die "no $helper"
-filed=0 known=0
+filed=0 known=0 skipped_leak=0
 while IFS= read -r row; do
+  fp=$(jq -r .fp <<<"$row")
   text="$(title_of <<<"$row")"$'\n'"$(body_of <<<"$row")"
   # shellcheck disable=SC2310 # the status is the answer
-  ! leaks "$row" "$text" || die "an issue text would hold a secret value; nothing filed for $(jq -r '.fp' <<<"$row")"
-  fp=$(jq -r .fp <<<"$row")
+  if leaks "$row" "$text"; then
+    printf 'trufflehog-issues: WARNING skipping %s: rendered issue text matched a reported secret value; rotate manually\n' "$fp" >&2
+    skipped_leak=$((skipped_leak + 1))
+    continue
+  fi
   # A failed lookup must stop the run, not read as "not filed yet".
   marked=$("$helper" issue-marked "<!-- trufflehog: $fp -->") || die "could not list the issues; nothing more filed"
   if [[ -n "$marked" ]]; then
@@ -87,4 +91,5 @@ while IFS= read -r row; do
   filed=$((filed + 1))
 done < <(jq -c '.[]' <<<"$plan")
 printf 'trufflehog-issues: %s findings, filed %s, already known %s\n' "$total" "$filed" "$known"
-((total - known - filed == 0)) || printf 'trufflehog-issues: %s more wait for the next night\n' "$((total - known - filed))"
+((total - known - filed - skipped_leak == 0)) || printf 'trufflehog-issues: %s more wait for the next night\n' "$((total - known - filed - skipped_leak))"
+((skipped_leak == 0)) || die "$skipped_leak finding(s) skipped because issue text matched a secret value"

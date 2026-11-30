@@ -6,6 +6,7 @@
 # 2: wrong arguments.
 set -Eeuo pipefail
 shopt -s inherit_errexit
+trap 'printf "%s: line %d: %s exited %d\n" "${0##*/}" "$LINENO" "$BASH_COMMAND" "$?" >&2' ERR
 
 die() {
   printf 'operator-run: %s\n' "$1" >&2
@@ -24,7 +25,7 @@ pane=$(herdr-app ls 2>/dev/null | jq -r --arg t "$HC_TERMINAL_ID" '[.. | objects
 [[ -n $pane ]] || die "no pane found for terminal $HC_TERMINAL_ID"
 
 # shellcheck disable=SC2016 # the pane's bash expands $1 when it runs
-inner='printf "%s\n" "$1"; read -r -p "Press Enter to run: "; eval "$1"; exec bash'
+inner='printf "%s\n" "$1"; if read -r -p "Press Enter to run (Ctrl-C or Ctrl-D to cancel): "; then eval "$1"; else printf "\nCancelled.\n"; fi; exec bash'
 argv=$(jq -nc --arg inner "$inner" --arg cmd "$1" '["bash", "-c", $inner, "_", $cmd]')
 # shellcheck disable=SC1010 # `do` is a herdr-app subcommand here
 herdr-app do pane.split --direction down --pane "$pane" --argv "$argv" >/dev/null

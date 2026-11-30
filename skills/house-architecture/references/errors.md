@@ -15,10 +15,12 @@ A pure calculation that cannot fail returns a plain value, not a result.
 
 - **A result carries a kind** (ErrorType in ErrorOr, a `FailureKind` enum or
   `kind` union). Callers branch on the kind, never on the message text.
-- **Not found is a failure kind, not an empty value.** A lookup that can miss
-  returns a result with a not-found kind, never `null`, `None`, `undefined` or a
-  default. An empty list is the right answer only for a search, where no match
-  is a normal outcome.
+- **At use-case handler boundaries, not found is a failure kind, not an empty
+  value.** A handler lookup that can miss returns a result with a not-found
+  kind, never `null`, `None`, `undefined` or a default. Internal helper lookups
+  (such as a private map or cache helper) and genuinely optional entity fields
+  may still use nullable or optional values; an empty list is the right answer
+  for a search where no match is a normal outcome.
 - **Read results with early returns.** No nested matching more than one level.
 - **A failed upstream call is a classified value**: transient, auth or
   permanent. Unknown counts as permanent, so a parse bug does not spin in
@@ -33,7 +35,7 @@ A pure calculation that cannot fail returns a plain value, not a result.
   mobile app), the per-tick catch in a hosted loop, the per-message catch in a
   consumer, the top level of a CLI.
 - **Never swallow an error.** An intentional ignore names why in a comment. Lint
-  holds the rule: ruff `BLE001` and `S110`, the .NET analysers.
+  holds the rule: ruff `BLE001` and the .NET analysers.
 
 ## At the edge
 

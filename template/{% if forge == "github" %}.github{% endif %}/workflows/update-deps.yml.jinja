@@ -40,8 +40,6 @@
 {%- endif %}
 {%- if l == 'typescript' %}
       - run: cd '{{ node_dir }}' && npm ci --no-audit --no-fund
-{%- elif l == 'rust' %}
-      - run: rustup component add clippy rustfmt && scripts/install-cargo-deny.sh
 {%- endif %}
       - run: scripts/update-deps.sh --refresh-only{{ args }}
       # Hand the change to the job that opens the PR.
@@ -58,12 +56,13 @@
 # Every {{ ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][weekly_day] }} at {{ '%02d:%02d' | format(weekly_hour, weekly_minute) }} UTC, refresh the dependencies within their ranges and open a PR, as
 # the OneDev build spec does. Start it by hand with workflow_dispatch. The refresh
 # jobs run in the gate's images and write no secret but the read-only package
-# logins; the last job pushes and opens the PR with the repo secret DEPS_PR_TOKEN (a
-# fine-grained token: Contents, Pull requests and Workflows read and write), so the
+# logins; the last job runs in the `update-deps` environment (limit its deployment
+# branches to {{ default_branch }}) and opens the PR with DEPS_PR_TOKEN (a fine-grained
+# token: Contents and Pull requests read/write only — never Workflows write), so the
 # PR's own gate runs as for a person's PR. No other job sees it. It also needs the
 # repository setting "Allow auto-merge" on. One PR a project: the job replaces
 # chore/deps-weekly and updates its open PR, then sets the PR to merge when the
-# required checks pass, for a PR that changes dependency files only.
+# required checks pass, for a PR that changes lock files and signed pins only.
 name: update-deps
 
 on:
@@ -97,13 +96,14 @@ jobs:
   open-pr:
     name: Open a PR
     needs: [{% if not split %}refresh{% else %}{% for l in langs %}refresh-{{ l }}, {% endfor %}refresh-images{% endif %}]
+    environment: update-deps
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - run: '[[ -n "$DEPS_PR_TOKEN" ]] || { echo "::error::Set the repo secret DEPS_PR_TOKEN (a fine-grained token, see CLAUDE.md)"; exit 1; }'
+      - run: '[[ -n "$DEPS_PR_TOKEN" ]] || { echo "::error::Set the secret DEPS_PR_TOKEN in the update-deps environment (Contents + Pull requests write; see AGENTS.md)"; exit 1; }'
         env:
           DEPS_PR_TOKEN: {% raw %}${{ secrets.DEPS_PR_TOKEN }}{% endraw %}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -115,10 +115,19 @@ jobs:
           path: {% raw %}${{ runner.temp }}{% endraw %}/out
       - run: |
           # The patches come from jobs that ran dependency code: run the scripts as
-          # checked out, never as patched, because they run with the token.
+          # checked out, never as patched, and reject any patch touching workflows
+          # or executable scripts BEFORE applying or pushing.
           mkdir -p "$RUNNER_TEMP/trusted"
           cp -r scripts "$RUNNER_TEMP/trusted/"
           while IFS= read -r -d '' p; do
+            while IFS= read -r changed; do
+              case "$changed" in
+                .github/workflows/* | .githooks/* | scripts/forge/* | scripts/*.sh | scripts/*.jq | scripts/*.py)
+                  echo "::error::Refusing untrusted patch $p modifying $changed"
+                  exit 1
+                  ;;
+              esac
+            done < <(git apply --numstat "$p" | cut -f3-)
             git apply --index "$p"
           done < <(find "$RUNNER_TEMP/out" -name '*.patch' -size +0 -print0)
           while IFS= read -r -d '' n; do

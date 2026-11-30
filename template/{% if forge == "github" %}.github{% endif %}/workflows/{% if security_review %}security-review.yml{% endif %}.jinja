@@ -38,7 +38,7 @@ jobs:
       - run: scripts/security-review.sh --apply --budget {{ security_budget_usd }} --threat-model '{{ threat_model }}'
         env:
           SECURITY_LLM_KEY: {% raw %}${{ secrets.SECURITY_LLM_KEY }}{% endraw %}
-          SECURITY_LLM_BASE: {% raw %}${{ vars.SECURITY_LLM_BASE }}{% endraw %}
+          SECURITY_LLM_BASE: {% raw %}${{ secrets.SECURITY_LLM_BASE || vars.SECURITY_LLM_BASE }}{% endraw %}
           SECURITY_DEFAULT_BRANCH: {{ default_branch }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: {% raw %}${{ !cancelled() }}{% endraw %}

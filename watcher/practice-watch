@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # The practice's one watcher: keeps a long agent session going while nobody watches it, for example overnight.
 # A session joins by a label on its own hc terminal, so the watcher keeps no files of its own. The user timer that
-# watcher/watcherctl installs runs `practice-watch pass --apply` every 5 minutes. Each pass first puts every live
-# top-level agent session (claude, codex or pi, with no parent) that carries no watch label on the watch as the lead, as
-# `on` does; a session opts out with the label watch=off. A worker (it has a parent) and an old session are left out.
+# watcher/watcherctl installs runs `practice-watch pass --apply` every 5 minutes. When WATCH_AUTO_ADOPT=1 (default 0,
+# opt-in), each pass first puts every live top-level agent session (agy/antigravity, claude, or pi, with no parent) that carries no watch
+# label on the watch as the lead, as `on` does; a session opts out with the label watch=off. A worker (it has a parent)
+# and an old session are left out.
 #   practice-watch on [TERMINAL]       watch it (label watch=on) and mark it the lead (lead=1); resets its nudge count
 #                                      and handoff request, and unmarks it old. Default: $HC_TERMINAL_ID
-#   practice-watch waits [TERMINAL]    it waits for the operator (watch=waits): no nudges until `on` again
+#   practice-watch waits [TERMINAL]    it waits for the operator (watch=waits): no nudges until `on` again; alerts once
+#                                      when WATCH_ALERT_CMD is set
 #   practice-watch off [TERMINAL]      stop watching it (watch=off, so a pass does not watch it again); it stays the lead
 #   practice-watch status              each watched terminal, its state and its nudge count
-#   practice-watch handover FILE [TERMINAL] [--keep PID]... [--apply]
+#   practice-watch handover FILE [TERMINAL] [--keep PID]... [--force] [--apply]
 #                                      start a fresh session that continues from handoff FILE, in the same folder,
 #                                      space and tab, with the same command, on the watch and the lead (lead=1); the
 #                                      old one stays open, off the watch, no longer the lead and marked old
-#                                      (watch.old=1). The fresh session gets the old one's program and options, never its
+#                                      (watch.old=1). Tracks generation in watch.gen (capped at WATCH_MAX_HANDOVERS,
+#                                      default 3, unless --force). The fresh session gets the old one's program and options, never its
 #                                      first message or a resume; it must still run WATCH_START_WAIT seconds (default 5)
 #                                      after start, or the old one stays on the watch. Without --apply it prints what it
 #                                      would do. With --apply, once the fresh session is up, it stops the old session's leftover Claude Code
@@ -48,7 +51,7 @@ die() {
   exit "${2:-1}"
 }
 usage() {
-  printf 'usage: practice-watch on|waits|off [TERMINAL] | status | pass [--apply] | handover FILE [TERMINAL] [--keep PID]... [--apply]\n' >&2
+  printf 'usage: practice-watch on|waits|off [TERMINAL] | status | pass [--apply] | handover FILE [TERMINAL] [--keep PID]... [--force] [--apply]\n' >&2
   exit 2
 }
 
@@ -57,11 +60,15 @@ max_nudges=${WATCH_MAX_NUDGES:-12}
 call_timeout=${WATCH_CALL_TIMEOUT:-30}
 ctx_k=${WATCH_CTX_K:-250}
 close_h=${WATCH_CLOSE_H:-3}
+max_handovers=${WATCH_MAX_HANDOVERS:-3}
+auto_adopt=${WATCH_AUTO_ADOPT:-0}
 # How long a fresh session from a handover must stay up before the old one leaves the watch.
 start_wait=${WATCH_START_WAIT:-5}
 for n in "$quiet_min" "$max_nudges" "$call_timeout" "$ctx_k" "$close_h"; do
   [[ $n =~ ^[1-9][0-9]*$ ]] || die "WATCH_QUIET_MIN, WATCH_MAX_NUDGES, WATCH_CALL_TIMEOUT, WATCH_CTX_K and WATCH_CLOSE_H take a whole number above 0" 2
 done
+[[ $max_handovers =~ ^[0-9]+$ ]] || die "WATCH_MAX_HANDOVERS takes a whole number" 2
+[[ $auto_adopt =~ ^[01]$ ]] || die "WATCH_AUTO_ADOPT takes 0 or 1" 2
 [[ $start_wait =~ ^[0-9]+$ ]] || die "WATCH_START_WAIT takes a whole number of seconds" 2
 command -v jq >/dev/null || die "jq is missing"
 command -v hc >/dev/null || die "hc is missing"
@@ -131,6 +138,11 @@ handoff_text() { # handoff_text ADDRESS K
 lead_row() { # lead_row PROGRAM
   FLAG_OPTS=
   case $1 in
+    agy | antigravity) # Antigravity CLI (agy): native sandbox & reactive wakeups; no snapshot shell pattern.
+      VALUE_OPTS=" --model -m --workspace -w --session --resume --resume-id "
+      RESUME_OPTS=" -c --continue -r --resume --resume-id --session "
+      SHELL_RE=
+      ;;
     pi) # pi --help, 1.6.0. Its tool shells are `bash -c <command>` run directly, like its other children: no pattern.
       VALUE_OPTS=" --provider --model --api-key --system-prompt --append-system-prompt --mode --session-dir --name -n --models --tools -t --exclude-tools -xt --thinking --extension -e --skill --prompt-template --theme --use-theme --tui-mode "
       RESUME_OPTS=" -c --continue -r --resume --session --session-id --fork "
@@ -178,12 +190,12 @@ fresh_command() {
 # every parent of it, stay. A PID in keep_pids stays too. Other children of the agent (MCP servers) are not touched.
 # With no SHELL_RE it stops nothing and lists the agent's children instead.
 stop_shells() {
-  local agent=$1 apply=$2 p pp cmd q r k i
+  local agent=$1 apply=$2 p pp cmd q r k i still st cur
   local -A par=() cmds=() kids=() skip=()
   local -a queue=() roots=() tree=()
   while read -r p pp cmd; do
     par[$p]=$pp cmds[$p]=$cmd kids[$pp]+="$p "
-  done < <(ps -eo pid=,ppid=,args=)
+  done < <(ps -ww -eo pid=,ppid=,args=)
   for ((p = $$; p > 1; p = ${par[$p]:-0})); do skip[$p]=1; done
   if [[ -z $SHELL_RE ]]; then
     for p in ${kids[$agent]-}; do
@@ -221,20 +233,43 @@ stop_shells() {
     done
     kill -TERM "${tree[@]}" 2>/dev/null || true
     for _ in 1 2 3 4 5 6; do
-      kill -0 "${tree[@]}" 2>/dev/null || break
+      still=0
+      for p in "${tree[@]}"; do
+        st=$(ps -o stat= -p "$p" 2>/dev/null) || continue
+        read -r st <<<"$st" || continue
+        [[ -n $st && $st != Z* ]] || continue
+        still=1
+        break
+      done
+      ((still)) || break
       sleep 0.5
     done
-    for p in "${tree[@]}"; do kill -KILL "$p" 2>/dev/null || true; done
+    for p in "${tree[@]}"; do
+      st=$(ps -o stat= -p "$p" 2>/dev/null) || continue
+      read -r st <<<"$st" || continue
+      [[ -n $st && $st != Z* ]] || continue
+      cur=$(ps -ww -o args= -p "$p" 2>/dev/null) || continue
+      read -r cur <<<"$cur" || continue
+      # Re-check the recorded command so a PID recycled between TERM and KILL is never killed.
+      [[ $cur == "${cmds[$p]}" ]] || continue
+      kill -KILL "$p" 2>/dev/null || true
+    done
     printf 'practice-watch: stopped %s: %s\n' "$r" "$cmd"
   done
 }
 
-handover() { # handover FILE TERMINAL APPLY
-  local file=$1 t=$2 apply=$3 info cwd label v new state agent fresh
-  local -a argv old labels=(--label watch=on --label lead=1)
+handover() { # handover FILE TERMINAL APPLY FORCE
+  local file=$1 t=$2 apply=$3 force=${4:-0} info cwd label v new state agent fresh gen next_gen
+  local -a argv old labels
   [[ -f $file ]] || die "no handoff file at $file" 2
   file=$(realpath -- "$file")
   info=$("${hcc[@]}" get "$t" --json) || die "hc get $t did not answer"
+  gen=$(jq -r '.labels["watch.gen"] // "0" | tonumber? // 0' <<<"$info")
+  next_gen=$((gen + 1))
+  if ((apply && ! force && gen >= max_handovers)); then
+    die "handover generation $gen reached cap $max_handovers (pass --force to override); $t stays on the watch"
+  fi
+  labels=(--label watch=on --label lead=1 --label "watch.gen=$next_gen")
   cwd=$(jq -r '.foreground.cwd // .cwd' <<<"$info")
   mapfile -t old < <(jq -r '.foreground.argv // ["claude"] | .[]' <<<"$info")
   lead_row "${old[0]##*/}"
@@ -317,12 +352,13 @@ close_old() {
 # restarted in the same pane has a new pid: the old session's off or waits does not bind it, and it is adopted.
 # A watched terminal with no watch.pid yet gets the current one.
 adopt() {
+  ((auto_adopt)) || return 0
   local apply=$1 live addr info pid seen
   live=$("${hcc[@]}" ls --json) || return 0
   for addr in $(jq -r '.terminals[].address' <<<"$live"); do
     info=$("${hcc[@]}" get "$addr" --json) || continue
     jq -e '.state == "live" and (.parent // "") == "" and (.labels["watch.old"] // "") == ""
-      and ((.foreground.argv[0] // "") | split("/") | last | IN("claude", "codex", "pi"))' <<<"$info" >/dev/null || continue
+      and ((.foreground.argv[0] // "") | split("/") | last | IN("agy", "antigravity", "claude", "pi"))' <<<"$info" >/dev/null || continue
     pid=$(jq -r '.foreground.pid // "" | tostring' <<<"$info")
     seen=$(jq -r '.labels["watch.pid"] // ""' <<<"$info")
     if [[ -n $(jq -r '.labels.watch // ""' <<<"$info") ]]; then
@@ -392,12 +428,12 @@ tell() {
     printf 'practice-watch: %s: the input line holds a draft, or a menu or dialog shows, or the screen is unreadable; nothing typed\n' "$addr" >&2
     return 1
   }
-  timeout "$((call_timeout * 4))" hc send "$addr" "$text" >/dev/null
+  env -u HC_TERMINAL_ID timeout "$((call_timeout * 4))" hc send "$addr" "$text" >/dev/null
 }
 
 # shellcheck disable=SC2310 # tell returns whether the text was handed over; the pass reads it, not set -e
 pass() {
-  local apply=$1 list addr info action n mins key text k
+  local apply=$1 list wlist addr info action n mins key text k gen
   list=$("${hcc[@]}" ls --all --label watch=on --json) || {
     printf 'practice-watch: hc did not answer; nothing decided this pass\n' >&2
     return 0
@@ -413,6 +449,19 @@ pass() {
     if [[ $action == none || $action == nudge ]] && [[ -z $(jq -r '.labels["watch.handoff"] // ""' <<<"$info") ]]; then
       k=$(context_k "$addr")
       if [[ -n $k ]] && ((k > ctx_k)); then
+        gen=$(jq -r '.labels["watch.gen"] // "0" | tonumber? // 0' <<<"$info")
+        if ((gen >= max_handovers)); then
+          key="max-handovers@$gen"
+          if [[ $(jq -r '.labels["watch.alerted"] // ""' <<<"$info") == "$key" ]]; then
+            printf 'practice-watch: %s: max-handovers, already told\n' "$addr"
+          elif ((! apply)); then
+            printf 'practice-watch: %s: would alert: max-handovers (gen %s of %s)\n' "$addr" "$gen" "$max_handovers"
+          else
+            alert "$addr ($(jq -r '.cwd // "?"' <<<"$info")): max-handovers"
+            "${hcc[@]}" label "$addr" "watch.alerted=$key" >/dev/null || true
+          fi
+          continue
+        fi
         text=$(handoff_text "$addr" "$k")
         if ((! apply)); then
           printf 'practice-watch: %s: would ask for a handoff (context %sk, cap %sk)\n' "$addr" "$k" "$ctx_k"
@@ -455,6 +504,23 @@ pass() {
         ;;
     esac
   done
+  if wlist=$("${hcc[@]}" ls --all --label watch=waits --json); then
+    for addr in $(jq -r '.terminals[].address' <<<"$wlist"); do
+      info=$("${hcc[@]}" get "$addr" --json) || {
+        printf 'practice-watch: %s: hc get did not answer; skipped\n' "$addr" >&2
+        continue
+      }
+      key="waits@$(jq -r '.status_ms // .finished_ms // 0' <<<"$info")"
+      if [[ $(jq -r '.labels["watch.alerted"] // ""' <<<"$info") == "$key" ]]; then
+        printf 'practice-watch: %s: waits, already told\n' "$addr"
+      elif ((! apply)); then
+        printf 'practice-watch: %s: would alert: waits\n' "$addr"
+      else
+        alert "$addr ($(jq -r '.cwd // "?"' <<<"$info")): waits"
+        "${hcc[@]}" label "$addr" "watch.alerted=$key" >/dev/null || true
+      fi
+    done
+  fi
 }
 
 cmd=${1-}
@@ -471,6 +537,15 @@ case $cmd in
     (($# <= 1)) || usage
     t=$(terminal "${1-}")
     "${hcc[@]}" label "$t" watch=waits >/dev/null
+    if [[ -n ${WATCH_ALERT_CMD-} ]]; then
+      info=$("${hcc[@]}" get "$t" --json 2>/dev/null) || info=
+      [[ -n $info ]] || info='{}'
+      key="waits@$(jq -r '.status_ms // .finished_ms // 0' <<<"$info")"
+      if [[ $(jq -r '.labels["watch.alerted"] // ""' <<<"$info") != "$key" ]]; then
+        alert "$t ($(jq -r '.cwd // "?"' <<<"$info")): waits"
+        "${hcc[@]}" label "$t" "watch.alerted=$key" >/dev/null || true
+      fi
+    fi
     printf 'practice-watch: %s waits for the operator; no nudges until practice-watch on\n' "$t"
     ;;
   off)
@@ -482,14 +557,15 @@ case $cmd in
   status)
     (($# == 0)) || usage
     for v in on waits; do
-      "${hcc[@]}" ls --all --label "watch=$v" --json | jq -r --arg v "$v" '.terminals[] | "\(.address)\twatch=\($v)\t\(.state)\t\(.status // "")\t\(.cwd // "")"'
+      "${hcc[@]}" ls --all --label "watch=$v" --json | jq -r --arg v "$v" '.terminals[] | "\(.address)\twatch=\($v)\t\(.state)\t\((.status | if type == "object" then .state else . end) // "")\tnudges=\(.labels["watch.nudges"] // "0")\t\(.cwd // "")"'
     done
     ;;
   handover)
-    apply=0 args=() keep_pids=()
+    apply=0 force=0 args=() keep_pids=()
     while (($#)); do
       case $1 in
         --apply) apply=1 ;;
+        --force) force=1 ;;
         --keep)
           [[ ${2-} =~ ^[0-9]+$ ]] || usage
           keep_pids+=("$2")
@@ -500,7 +576,7 @@ case $cmd in
       shift
     done
     ((${#args[@]} >= 1 && ${#args[@]} <= 2)) || usage
-    handover "${args[0]}" "$(terminal "${args[1]-}")" "$apply"
+    handover "${args[0]}" "$(terminal "${args[1]-}")" "$apply" "$force"
     ;;
   pass)
     apply=0

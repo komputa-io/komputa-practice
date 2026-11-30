@@ -1,27 +1,27 @@
 ---
 title: "Tutorial: build a habit tracker"
-description: A complete recorded run, from an empty folder to a merged app, through every role, with the prompts to type, the real output and screenshots from Open Design.
+description: A complete recorded run, from an empty folder to a merged app, through every role, with the prompts to type, real output, and optional design screenshots.
 sidebar:
   order: 13
 ---
 
-This tutorial builds one small app, start to end: a habit tracker that you open on your phone to tick off the day's habits. You type the prompts below. The output under each one is what the agent printed in a real run, shortened where it was long. Yours will differ in the wording, and the steps will be the same.
+This tutorial builds one small app, start to end: a habit tracker that you open on your phone to tick off the day's habits. You type the prompts below. The output under each one is what the agent printed in a real run, shortened where it was long. Yours will differ in wording, and the steps work the same in **Antigravity**, **Pi**, or **Claude Code**.
 
 ## About this recording
 
 | | |
 |---|---|
 | Recorded | 26 November 2026 |
-| Agent | Pi 1.6.1, model `claude-sonnet-5-5`, with the practice installed as in [Set up Pi](/start/set-up-pi), and pstack |
-| Design tool | Open Design, run from the command line by the agent on a hidden display |
+| Agent | Pi 1.6.1, model `claude-sonnet-5-5`, with the practice installed as in [Set up your agent](/start/set-up) (`pstack` is optional and is left disabled in Stage 1; the same prompts run in Antigravity, Pi, or Claude Code) |
+| Design step (optional) | An optional visual sketch pass run headlessly on a hidden display; you can use any design tool you like (such as Stitch, Figma, or plain HTML prototypes) or skip directly from the brief to planning |
 | Forge | GitHub |
 | Template | The project template of this practice |
-| Wall time | About 21 minutes from the first prompt to the second merge. Your set-up and your reading time come on top |
-| Spend | The lead session's file records about $0.89. The owners, the verifiers and Open Design run in their own sessions and are not in that figure, so read it as a floor |
+| Wall time | About 21 minutes from the first prompt to the second merge. Your set-up and reading time come on top |
+| Spend | The lead session's log records about $0.89. Owner, verifier, and optional design runs execute in their own sessions and are not in that figure, so read it as a floor |
 
-I drove Pi one message at a time with `pi -p` and `pi -p -c` (print mode, and continue the last session) so that every turn could be recorded. In the Pi window you type the same messages and get the same replies. Nothing here was edited except for length.
+I drove Pi one message at a time with `pi -p` and `pi -p -c` (print mode, continuing the last session) so every turn could be recorded verbatim. In Antigravity, Pi, or Claude Code you type the same prompts interactively and follow the same review checkpoints. Nothing in the recorded output was edited except for length.
 
-You need what [Start your own project](/guides/start-your-own-project) needs, and [Open Design](https://github.com/nexu-io/open-design) running on your machine if you want the design step as shown. [Design by interview](/guides/design-by-interview) explains that step.
+You need the prerequisites from [Start your own project](/guides/start-your-own-project). No external design tool or third-party skill pack is required to complete the app.
 
 ## What you will make
 
@@ -44,7 +44,7 @@ You do not start any role by hand. The agent moves between them.
 
 ## Stage 1: make the project
 
-1. Make your environment file, as in [Start your own project](/guides/start-your-own-project). Set `vault_command` to `pass` and `forge` to `github`, and leave `pstack_plugin` empty.
+1. Make your environment file, as in [Start your own project](/guides/start-your-own-project). Set `vault_command` to `pass` and `forge` to `github`, and leave `pstack_plugin` empty (`pstack` is optional and not needed here).
 
 2. Make the folder and run the template. Copier asks the questions. These are the answers for this app:
 
@@ -64,7 +64,7 @@ You do not start any role by hand. The agent moves between them.
      https://github.com/komputa-io/komputa-practice.git .
    ```
 
-   Copier made `.githooks/`, `.github/`, `scripts/`, `CLAUDE.md`, `CONTEXT.md`, `eslint.config.mjs`, `next.config.ts`, `tsconfig.json`, `docs/` and the rest, and started the git repo.
+   Copier made `.githooks/`, `.github/`, `scripts/`, `AGENTS.md`, `CLAUDE.md` (importing `@AGENTS.md`), `CONTEXT.md`, `eslint.config.mjs`, `next.config.ts`, `tsconfig.json`, `docs/` and the rest, and started the git repo.
 
 ## Stage 2: install the packages, then commit
 
@@ -98,14 +98,14 @@ The commit passes, and so the gate works.
 
 ## Stage 3: the idea interview (Shaper)
 
-Start Pi in the folder (`pi`) and type:
+Open the folder in Antigravity (or start `pi` or `claude` in the folder) and type:
 
 ```text
 New app: a small web app for ticking off my daily habits. Interview me first,
 then plan it. Do not merge or deploy anything until I say.
 ```
 
-The prompt nudge matches "new app" and shows the playbook. The agent then asks its questions, with a default for each:
+The prompt nudge matches `new-app` and points at the [new app playbook](/guides/playbooks/new-app). (In Antigravity, you can also run `/grill-me` here to pressure-test the idea interactively.) The agent asks its questions with a default for each:
 
 ```text
 Before I plan, I need a few answers. I'll take the simple default if you don't have a view.
@@ -132,13 +132,14 @@ questions. Do not plan yet: first I will ask for the brief.
 
 ## Stage 4: the brief (Shaper)
 
-Type the command of the skill. It is a slash-only skill, so the agent never starts it alone:
+Ask the agent to interview you on the key screens and write `docs/brief.md` (in Antigravity, `/grill-me` works well for this step; no extra skill is required):
 
 ```text
-/skill:app-brief
+Interview me on the three screens (main list, edge states, and edit mode),
+one screen at a time with a recommendation for each, then write docs/brief.md.
 ```
 
-In Claude Code, type `/app-brief`. The agent skips what is settled and asks about the three screens, one at a time, with a recommendation each. Your answers are the design:
+The agent skips what is already settled and asks about each screen in turn. Your answers define the brief:
 
 | Screen | The agent asked | You answered |
 |---|---|---|
@@ -172,17 +173,17 @@ Open `docs/brief.md`. Its done check is the sentence that the Reviewer will test
 
 Change anything now. A change here costs a sentence. A change after the build costs a pull request.
 
-## Stage 5: the screens in Open Design (Designer)
+## Stage 5: optional visual sketches (Designer)
 
-Name the tool in your prompt. When you only say that you have no drawings, the agent may skip the design tool and ask its own questions, as it did here in stage 3.
+This stage is optional — if you do not need visual mock-ups before coding, jump straight to [Stage 7: the plan](#stage-7-the-plan-architect). In this recording, the operator asked for two visual directions per screen saved as HTML and screenshots under `docs/design/` (using an optional local design tool run headlessly on a hidden display; you can substitute Stitch, Figma, plain HTML prototypes, or any design tool you prefer):
 
 ```text
-The brief is good. Now sketch the three screens with Open Design, two directions
-for each. Run it headless on the hidden display, show me the pages, and save them
-under docs/design/. Do not choose for me.
+The brief is good. Sketch the three screens in two visual directions each,
+run headlessly on a hidden display so nothing opens on my screen, show me
+the pages, and save them under docs/design/. Do not choose for me.
 ```
 
-The agent starts the Open Design daemon on a hidden display, so that no window opens on your screen. It runs a design routine from your brief, and saves six pages, each as HTML and as two screenshots (1280 px and 390 px wide):
+The agent rendered six pages headlessly — each saved as HTML plus desktop (1280 px) and mobile (390 px) screenshots:
 
 ```text
 I made six pages in Open Design and saved them in docs/design/. ...
@@ -223,9 +224,11 @@ direction B.
 
 The agent changes the pages, retakes the screenshots and writes the reason into the brief. It removed the nine direction B files. They were untracked, so git cannot bring them back. Next time, commit all directions first, or tell the agent to move the rejected ones to `docs/design/rejected/`.
 
-The chosen pages are what the Reviewer compares the build with. This is the [board](/reference/terms#b).
+The chosen pages in `docs/design/` become the visual reference that the Reviewer compares against the built app.
 
 ## Stage 7: the plan (Architect)
+
+In Antigravity, you can run `/plan` here. In any agent, ask for the plan explicitly:
 
 ```text
 Write the short plan: the tier, one paragraph for each pull request with its
@@ -344,21 +347,20 @@ Nothing is deployed. Hosting was left open in the brief. To go live, say where, 
 
 ## What went wrong, and what it teaches
 
-- **The first commit failed.** A TypeScript project needs its packages before the commit hook can lint. Stage 2 has the fix.
-- **The agent proposed the wrong stack.** It said Vite for a repo set up for Next.js. Read the numbered answers and correct them.
-- **The agent skipped Open Design.** It decided that no drawings meant no design tool. Name the tool in the prompt.
-- **A delete you cannot undo.** The agent removed the rejected pages. Commit before you choose.
-- **A process was stopped that the agent did not start.** The owner of PR 2 stopped an unrelated hidden display with a plain process kill, because it held the display. The guards refuse a kill by name, not by process ID. Give each agent its own display number in the brief.
+- **The first commit failed.** Older template versions lacked a starter `package.json`, so ESLint failed until packages were installed. Current templates seed `package.json` automatically.
+- **The agent proposed the wrong stack.** It proposed Vite for a repo already configured for Next.js. Read the numbered interview options and correct mismatches early.
+- **The agent skipped visual sketches until asked explicitly.** If you want mock-ups before coding, name your preferred design workflow in the prompt.
+- **Uncommitted rejected directions were deleted.** Commit generated design options first (or move rejected options to `docs/design/rejected/`) before pruning.
+- **A process was stopped that the agent did not start.** The owner of PR 2 stopped an unrelated hidden display with a plain process kill. `gates/block-name-kill.sh` refuses kills by process name and verifies PID ownership in Pi sessions; give each agent its own display number in the brief.
 
-## What is not tested
+## What is not tested in this recording
 
-- Pi's interactive window. This run used print mode. The messages and replies are the same, but nobody has timed an interactive run.
-- Claude Code and Claude Design. Only Pi and Open Design ran.
-- A bigger app. This one has two pull requests and about 250 lines of source.
-- The cost of the whole run. The spend line above is a floor.
+- Interactive runs in Antigravity or Claude Code (this specific recording ran Pi in print mode, though the same working rules, guards, and playbooks run across all three harnesses).
+- A larger multi-milestone codebase (this example has two pull requests and about 250 lines of source).
+- Full aggregate token cost across all sub-sessions (the lead spend above is a floor).
 
 ## Next steps
 
-- [Design by interview](/guides/design-by-interview): how to answer the design interview well.
+- [Start your own project](/guides/start-your-own-project): scaffold a new project and start the `new-app` playbook.
 - [Build a change](/guides/build-a-change): your next pull request in this repo.
 - [Evidence and safety](/explanation/evidence-and-safety): what the practice has measured.

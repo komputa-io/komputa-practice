@@ -101,15 +101,20 @@ before any test is written.
 
 ## Bug fixes
 
-- **A fix for a defect in product logic gets a cheap regression test**: it fails before the fix and passes
-  after it, and the PR quotes both runs. If no cheap test is possible, the PR
-  says why. Prefer no new test over a bad one.
-- **Commit the failing test on its own, before the fix.** The history then
-  shows the test fail and the fix make it pass.
+- **A fix for a defect in product logic gets a cheap regression test**: prove it
+  fails before the fix and passes after, and quote both runs in the PR. If no
+  cheap test is possible, the PR says why. Prefer no new test over a bad one.
+- **Commit the regression test and the fix together.** Never commit a standalone
+  failing test commit—red commits poison `git bisect`, especially across merge
+  commits.
 
 ## Measures
 
 - **Coverage and CRAP scores are reported, never gated.**
 - **Mutation testing** (Stryker, mutmut) runs now and then on the pure core, not
   in CI.
-- **No gate fails on a test-to-source line ratio.**
+- **Keep test volume proportionate to risk and complexity** (no rigid 1:1 line
+  cap, and no gate fails on test-to-source ratio). Report source and test line
+  counts in the PR summary; if test lines substantially exceed source lines
+  beyond a focused regression test, explain why so the reviewer can judge upkeep
+  cost.

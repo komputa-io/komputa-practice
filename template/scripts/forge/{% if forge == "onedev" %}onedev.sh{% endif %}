@@ -47,6 +47,7 @@ usage() {
 }
 
 check() {
+  command -v jq >/dev/null || die "jq is not installed"
   [[ -n "${ODEV_HOST-}" && -n "${ODEV_PROJECT-}" && -n "${ODEV_TOKEN-}" ]] \
     || die "set ODEV_HOST, ODEV_PROJECT and ODEV_TOKEN to open the PR"
 }
@@ -78,31 +79,7 @@ open_prs() {
   # shellcheck disable=SC2310 # the caller reports the failure.
   list=$(api pulls -G --data-urlencode "query=\"Target Project\" is \"$ODEV_PROJECT\" and open" \
     --data-urlencode offset=0 --data-urlencode count=100) || return 1
-  # The API puts one field on a line, with no indent, so only the brace depth tells
-  # a PR's own fields (depth 2) from those of an object nested in it. Braces inside
-  # a string do not count. awk reads it all, so curl is never cut off.
-  awk '
-    function field(line) {
-      sub(/^[^:]*:[[:space:]]*/, "", line)
-      gsub(/[",[:space:]]/, "", line)
-      return line
-    }
-    depth == 2 && /^[[:space:]]*"id"[[:space:]]*:/ { id = field($0) }
-    depth == 2 && /^[[:space:]]*"number"[[:space:]]*:/ { num = field($0) }
-    depth == 2 && /^[[:space:]]*"sourceBranch"[[:space:]]*:/ { branch = field($0) }
-    {
-      s = $0
-      gsub(/"([^"\\]|\\.)*"/, "", s)
-      for (i = 1; i <= length(s); i++) {
-        c = substr(s, i, 1)
-        if (c == "{" || c == "[") {
-          if (++depth == 2) { id = ""; num = ""; branch = "" }
-        } else if (c == "}" || c == "]") {
-          if (depth-- == 2 && num != "") print num, id, branch
-        }
-      }
-    }
-  ' <<<"$list"
+  jq -r '.[] | "\(.number) \(.id) \(.sourceBranch // "")"' <<<"$list"
 }
 
 # pr_id NUMBER: the global id of an open PR in this project; the API takes it, not the number.
@@ -143,9 +120,9 @@ pr_close() {
   post "$id" discard "$2"
 }
 
-# pr_field ID NAME: a string field of the PR.
+# pr_field ID NAME: a top-level string field of the PR (parsed with jq, never regex/sed).
 pr_field() {
-  api "pulls/$1" | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -n 1
+  api "pulls/$1" | jq -r --arg k "$2" '.[$k] // empty | tostring'
 }
 
 ci_passed() {
@@ -154,12 +131,8 @@ ci_passed() {
   id=$(pr_id "$1")
   built=$(pr_field "$id" buildCommitHash)
   [[ "$built" =~ ^[0-9a-f]{40}$ ]] || return 0
-  # Each build's own status is the first one after its commitHash; step statuses follow.
-  api "pulls/$id/current-builds" | awk -v built="$built" -v number="$1" '
-    /"jobName"/ { job = $3; gsub(/[",]/, "", job); commit = ""; seen = 0 }
-    /"commitHash"/ { commit = $3; gsub(/[",]/, "", commit) }
-    /"status"/ && commit != "" && !seen { seen = 1; if (job == "CI" && commit == built && $3 ~ /SUCCESSFUL/) ok = 1 }
-    END { if (ok) print built }'
+  api "pulls/$id/current-builds" | jq -r --arg built "$built" \
+    'if any(.[]; .jobName == "CI" and .commitHash == $built and .status == "SUCCESSFUL") then $built else empty end'
 }
 
 # ci_start NUMBER PREVIEW: run again every job that ran on the PR (its merge needs
@@ -170,10 +143,11 @@ ci_start() {
   id=$(pr_id "$1")
   built=$(pr_field "$id" buildCommitHash)
   [[ "$built" != "$2" ]] || return 1
-  jobs=$(api "pulls/$id/current-builds" | sed -n 's/^[[:space:]]*"jobName"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sort -u)
+  jobs=$(api "pulls/$id/current-builds" | jq -r '[.[].jobName | select(type == "string")] | unique[]')
   while IFS= read -r job; do
     # shellcheck disable=SC2310 # the caller's if must not hide a failed start.
-    printf '{"@type": "JobRunOnPullRequest", "pullRequestId": %s, "jobName": "%s", "params": {}, "reason": "the default branch moved"}' "$id" "$(json "$job")" \
+    jq -nc --argjson id "$id" --arg job "$job" \
+      '{"@type": "JobRunOnPullRequest", pullRequestId: $id, jobName: $job, params: {}, reason: "the default branch moved"}' \
       | api job-runs -X POST -H 'Content-Type: application/json' --data-binary @- >/dev/null \
       || die "could not start $job on #$1; the token needs the right to run jobs"
   done <<<"${jobs:-CI}"
@@ -205,7 +179,7 @@ pr_create() {
   # OneDev pretty-prints JSON with a space before each colon.
   pull=$(printf '%s' "$body" | api pulls -H 'Content-Type: application/json' --data-binary @-)
   [[ "$pull" =~ ^[1-9][0-9]*$ ]] || die "OneDev did not open the PR: $pull"
-  number=$(api "pulls/$pull" | sed -n 's/.*"number"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p')
+  number=$(api "pulls/$pull" | jq -r '.number // empty')
   printf '#%s\n' "${number:-?}"
 }
 

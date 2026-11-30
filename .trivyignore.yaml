@@ -1,0 +1,6 @@
+# Findings of the trivy step in scripts/check.sh that were read and accepted. Each needs a statement.
+vulnerabilities:
+  - id: CVE-2024-45296
+    purls:
+      - "pkg:npm/path-to-regexp@6.1.0"
+    statement: "Dev only: a ReDoS in path-to-regexp 6.1.0, pulled in by @vercel/routing-utils through @astrojs/vercel (the docs site build). It parses route patterns from our own config at build time, never input from outside. Drop this entry when @vercel/routing-utils moves to 6.3.0 or later."

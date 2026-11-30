@@ -39,4 +39,4 @@ head_ref=$(curl -fsS --max-time 30 -H @<(printf 'Authorization: Bearer %s\n' "$O
   --data-urlencode 'offset=0' --data-urlencode 'count=1' "${ODEV_HOST%/}/~api/pulls" | jq -er '.[0].sourceBranch') \
   || die "could not read the source branch of pull request $pr"
 printf 'ci-pr-checks: source branch %s\n' "$head_ref"
-jq -nc --arg c "git switch -c $head_ref" '{tool_name:"Bash",tool_input:{command:$c}}' | gates/block-branch-name.sh || exit 1
+scripts/check-branch-name.sh "$head_ref" || exit 1

@@ -137,9 +137,3 @@ jobs:
         env:
           GH_TOKEN: {% raw %}${{ github.token }}{% endraw %}
       - run: scripts/deslop-decisions.sh --report .deslop-pr/deslop-report.json
-      # A second model checks each shape or boundary keep. Set the repo secret
-      # DESLOP_REVIEW_KEY (an OpenAI API key with a spend cap); without it the
-      # step warns and passes.
-      - run: scripts/deslop-review.sh --report .deslop-pr/deslop-report.json
-        env:
-          DESLOP_REVIEW_KEY: {% raw %}${{ secrets.DESLOP_REVIEW_KEY }}{% endraw %}

@@ -1,33 +1,37 @@
 #!/usr/bin/env bash
 # Waits for a pull request's checks, then merges it (or, with --no-merge, sends the parent the agent's code-ready message).
-# It runs on GitHub (gh) and on OneDev (odev); `odev project which --json` picks the forge. Run it in the background and act
-# only when it ends. A GitHub job that was refused for billing (it fails in about a second with no steps run) is named as
-# that, not as a failed test.
+# Supports GitHub (gh) and OneDev (odev); `odev project which --json` selects the forge.
 #   merge-on-green.sh <pr> <head sha>
 #   merge-on-green.sh --no-merge <pr> <head sha> <message file>
-# First it checks that <sha> is the local HEAD, that the tree is clean, and (GitHub) that <sha> is the pull request's head on
-# the forge. On OneDev, `odev pr checks --head` makes the last check and fails on a head that moved.
-# GitHub: `gh pr merge --auto --merge --match-head-commit`, then the wait on the checks. OneDev: `odev pr checks --head
-# --wait`, then `odev pr merge --head --delete-branch`. The wait is bound by MERGE_ON_GREEN_TIMEOUT seconds (default 1800).
-# After a merge it waits (same bound) until the pull request is merged, then sends the parent a merge-ready message. With
-# --no-merge the message it sends is the file plus a line with the head SHA and the check totals that the helper read.
-# Exit 0: done (the merge-ready or the code-ready message is sent). 1: a check failed; its name is printed. 2: wrong
-# arguments. 3: a job was refused for billing (GitHub only). 4: a wait timed out. 5: the merge could not be queued or
-# made, or a message could not be sent. 6: refused before any merge: <sha> is not the pull request's head, or not the
-# local HEAD, or the tree is dirty.
+# Exit codes:
+#   0: done (merge-ready or code-ready message sent)
+#   1: a check failed
+#   2: wrong arguments
+#   3: a GitHub job was refused for billing (0 steps, <=3 s)
+#   4: wait timed out
+#   5: merge could not be queued/completed, PR became DIRTY/CONFLICTING/CLOSED, or message send failed
+#   6: refused before merge (SHA mismatch or dirty tree)
 set -Eeuo pipefail
 shopt -s inherit_errexit
+trap 'printf "%s: line %d: %s exited %d\n" "${0##*/}" "$LINENO" "$BASH_COMMAND" "$?" >&2' ERR
+
+tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/merge-on-green.XXXXXX")
+trap 'rm -rf -- "$tmp_dir"' EXIT
 
 merge=1 msg=
 if [[ ${1-} == --no-merge ]]; then
   merge=0
   shift
-  msg=${3-}
+  (($# == 3)) || {
+    printf 'usage: merge-on-green.sh --no-merge <pr number> <full head sha> <message file>\n' >&2
+    exit 2
+  }
+  msg=$3
   [[ -n $msg && -f $msg ]] || {
     printf 'usage: merge-on-green.sh --no-merge <pr number> <full head sha> <message file>\n' >&2
     exit 2
   }
-  set -- "${@:1:2}"
+  set -- "$1" "$2"
 fi
 (($# == 2)) && [[ $1 =~ ^[0-9]+$ && $2 =~ ^[0-9a-f]{40}$ ]] || {
   printf 'usage: merge-on-green.sh [--no-merge ... <message file>] <pr number> <full head sha>\n' >&2
@@ -59,7 +63,6 @@ if [[ $forge == github ]]; then
   [[ $(gh pr view "$pr" --json headRefOid --jq .headRefOid) == "$sha" ]] || refuse "$sha is not the head of #$pr on the forge"
 fi
 
-# send_parent <text>: sends the text to the address report-to prints (the parent, or the fresh lead after a handover).
 send_parent() {
   local to rt
   rt=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/report-to
@@ -68,20 +71,22 @@ send_parent() {
   [[ -n $to ]] && hc send "$to" "$1"
 }
 
-# gh_failed: a GitHub check failed. A job with no steps that ended within 3 s never ran: GitHub refused it.
 gh_failed() {
-  local billing=0 name link job steps secs names
+  local billing=0 name link job steps secs names failed_rows
+  failed_rows=$(gh pr checks "$pr" --json name,bucket,link --jq '.[] | select(.bucket == "fail") | [.name, .link] | @tsv' 2>/dev/null) || failed_rows=""
   while IFS=$'\t' read -r name link; do
+    [[ -n $name ]] || continue
     [[ $link =~ ^https://github\.com/([^/]+/[^/]+)/actions/runs/[0-9]+/job/([0-9]+) ]] || continue
-    job=$(gh api "repos/${BASH_REMATCH[1]}/actions/jobs/${BASH_REMATCH[2]}" --jq '[(.steps | length), ((.completed_at | fromdate) - (.started_at | fromdate))] | @tsv') || continue
+    job=$(gh api "repos/${BASH_REMATCH[1]}/actions/jobs/${BASH_REMATCH[2]}" \
+      --jq '[(.steps | length), (((.completed_at | sub("\\.[0-9]+Z$"; "Z")) | fromdate) - ((.started_at | sub("\\.[0-9]+Z$"; "Z")) | fromdate))] | @tsv' 2>/dev/null) || continue
     read -r steps secs <<<"$job"
     if ((steps == 0 && secs <= 3)); then
       printf 'merge-on-green: #%s job "%s" failed in %ss with no steps run: GitHub refused it, probably for billing. Check the Actions minutes; it is not a test failure.\n' "$pr" "$name" "$secs" >&2
       billing=1
     fi
-  done < <(gh pr checks "$pr" --json name,bucket,link --jq '.[] | select(.bucket == "fail") | [.name, .link] | @tsv')
+  done <<<"$failed_rows"
   ((billing == 0)) || exit 3
-  names=$(gh pr checks "$pr" --json name,bucket --jq '.[] | select(.bucket == "fail") | .name') || names=
+  names=$(gh pr checks "$pr" --json name,bucket --jq '.[] | select(.bucket == "fail") | .name' 2>/dev/null) || names=
   if [[ -n $names ]]; then
     while IFS= read -r name; do printf 'merge-on-green: failed check: %s\n' "$name" >&2; done <<<"$names"
     printf 'merge-on-green: #%s has a failed check; read its log\n' "$pr" >&2
@@ -91,12 +96,11 @@ gh_failed() {
   exit 1
 }
 
-rc=0 totals=
+rc=0 totals='' direct_merge=0
 if [[ $forge == onedev ]]; then
-  errf=$(mktemp)
+  errf=$tmp_dir/odev.err
   totals=$(odev pr checks "$pr" --head "$sha" --wait --timeout "${bound}s" 2>"$errf") || rc=$?
   err=$(<"$errf")
-  rm -f -- "$errf"
   case $rc in
     0) ;;
     1)
@@ -111,10 +115,16 @@ if [[ $forge == onedev ]]; then
   esac
 else
   if ((merge)); then
-    gh pr merge "$pr" --auto --merge --match-head-commit "$sha" --delete-branch || {
-      printf 'merge-on-green: could not queue the merge of #%s\n' "$pr" >&2
-      exit 5
-    }
+    merge_err=$tmp_dir/merge.err
+    if ! gh pr merge "$pr" --auto --merge --match-head-commit "$sha" --delete-branch 2>"$merge_err"; then
+      if grep -qiE 'clean status|already mergeable|not enabled' "$merge_err"; then
+        direct_merge=1
+      else
+        cat "$merge_err" >&2
+        printf 'merge-on-green: could not queue the merge of #%s\n' "$pr" >&2
+        exit 5
+      fi
+    fi
   fi
   timeout "$bound" gh pr checks "$pr" --watch --fail-fast || rc=$?
   case $rc in
@@ -147,10 +157,21 @@ if [[ $forge == onedev ]]; then
     exit 5
   }
 else
-  state='' waited=0
+  if ((direct_merge)); then
+    gh pr merge "$pr" --merge --match-head-commit "$sha" --delete-branch || {
+      printf 'merge-on-green: could not merge #%s\n' "$pr" >&2
+      exit 5
+    }
+  fi
+  state='' merge_state='' waited=0
   while :; do
-    state=$(gh pr view "$pr" --json state --jq .state) || state=
+    info=$(gh pr view "$pr" --json state,mergeStateStatus --jq '[.state, (.mergeStateStatus // "")] | @tsv' 2>/dev/null) || info=""
+    IFS=$'\t' read -r state merge_state <<<"$info"
     [[ $state == MERGED ]] && break
+    if [[ $state == CLOSED || $merge_state == DIRTY || $merge_state == CONFLICTING ]]; then
+      printf 'merge-on-green: #%s cannot merge (state=%s, mergeState=%s)\n' "$pr" "${state:-unknown}" "${merge_state:-unknown}" >&2
+      exit 5
+    fi
     ((waited < bound)) || {
       printf 'merge-on-green: #%s checks passed but it is not merged after %ss\n' "$pr" "$bound" >&2
       exit 4

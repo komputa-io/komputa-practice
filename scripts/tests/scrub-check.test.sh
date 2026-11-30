@@ -79,13 +79,12 @@ expect "a bare forge API path and /Home/ in a URL pass" 0 "clean"
 declare -A plant=(
   ["home path"]="see /ho""me/alice/notes"
   ["private IP"]="host at 192"".168.4.7 port 80"
-  ["personal domain"]="https://wiki.k""hn.fam""ily/x"
   ["secret tool"]="run get""-secret api token"
-  ["former employer"]="worked at Kwa""lee once"
   ["email address"]="mail a.person""@""example.org now"
   ["homelab host"]="ssh home""lab07 now"
   ["forge URL"]="http://git.example.org:66""10/proj"
   ["Anthropic key"]="key sk-""ant-api03-abcdefghijklmnopqrstuvwxyz0123"
+  ["OpenAI-style key"]="key sk-""proj-abc_def-0123456789abcdefghij"
   ["GitHub token"]="token gh""p_abcdefghijklmnopqrstuvwxyz0123456789"
   ["AWS key"]="AKI""AABCDEFGHIJKLMNOP"
   ["private key"]="-----BEGIN OPENSSH PRI""VATE KEY-----"
@@ -195,6 +194,9 @@ newrepo
 ln -s "/ho""me/alice/secret.txt" "$repo/link"
 run "$repo"
 expect "symlink target holds a home path" 1 "link:1: home path"
+git -C "$repo" add link
+run "$repo" --staged
+expect "--staged checks symlink target too" 1 "link:1: home path"
 
 newrepo
 printf 'zanzibarco\n' >"$root/outside.txt"
@@ -281,7 +283,7 @@ newrepo
 printf 'zanzibarco\n' >"$repo/c.txt"
 git -C "$repo" add c.txt && git -C "$repo" commit -q -m planted --no-verify
 blob=$(git -C "$repo" rev-parse HEAD:c.txt)
-rm -- "$repo/.git/objects/${blob:0:2}/${blob:2}"
+rm -f -- "$repo/.git/objects/${blob:0:2}/${blob:2}"
 run "$repo" --rev HEAD
 expect "a blob that cannot be read is not clean" 2 "cannot read the file"
 

@@ -1,20 +1,21 @@
-# An environment file: the answers that are the same for every repo in one
-# environment, and that the shareable template must not hold. Copy it outside
-# this repo (for example to your machine-config repo), fill it in, and pass it
-# to every Copier run:
-#   copier copy --data-file <your copy> <this repo's URL> <repo>
-#   copier update --data-file <your copy>
-# After the first run each repo's .copier-answers.yml keeps the values.
+# An environment file: answers shared across every repo in an organisation or
+# workstation, kept outside any project repo and passed to Copier:
+#   uvx --exclude-newer "7 days" copier copy --trust --data-file <your copy> <template URL> <repo>
+#   uvx --exclude-newer "7 days" copier update --trust --data-file <your copy>
+# After the first copy, each repo's .copier-answers.yml records these values.
 
-# The command that reads one secret on a workstation, named in the gate's and
-# CI's messages. For example your password manager's CLI.
+# Command that reads one secret on a workstation (named in gate/CI error messages; never executed by the template).
 vault_command: <your secret command>
 
-# The forge that hosts your repos: onedev or github. It picks the CI file, the
-# PR template and scripts/forge/<forge>.sh.
-forge: <onedev or github>
+# Forge hosting the repository: github or onedev.
+forge: <github or onedev>
 
-# The Claude Code plugin id of pstack on your workstations (pstack@<marketplace>,
-# as `claude plugin list` shows it). With it, each app or command-line tool
-# turns pstack on, scoped by tier. Leave it empty for no pstack.
+# Default branch for CI triggers and PR targets.
+default_branch: main
+
+# Optional Claude Code / Pi pstack plugin id (e.g. pstack@pstack-claude). Empty leaves pstack off.
 pstack_plugin: ""
+
+# Optional private Python package index URL (ending in /) and private NuGet feed URL.
+private_index: ""
+nuget_feed: ""

@@ -20,7 +20,10 @@ The canaries are in `scripts/canary.list`: Calendar Forge and Tend, on OneDev. A
 4. **Fix and repeat.** For a red job, read its log, fix the template, merge the fix, make a new candidate and go back to
    step 2. A pass record names one commit: a fix needs a new run.
 5. **Tag.** `scripts/release.sh <version> <sha>` is a dry run. With `--apply` it makes the annotated tag and pushes it.
-   It refuses without the pass record for that `<sha>`, or when `<sha>` is not on `origin/main`.
+   It refuses without the pass record for that `<sha>`, or when `<sha>` is not on `origin/main`. It also dry-runs
+   `publish-mirror.sh` on that sha's tree, with the `.mirror-paths` and `.mirror-binaries` from that tree, and refuses when
+   the mirror would refuse (for example a new binary the list lacks). List new binaries on `main` first, then pick a new
+   sha. The publish job reads the manifest from the tagged tree, so a line added after the tag does not help it.
 6. **Mirror.** The tag starts the OneDev job `Publish mirror`. It runs `scripts/publish-mirror.sh --apply`, which adds one
    snapshot commit for the tag to the public mirror (`github.com/komputa-io/komputa-practice`, the URL that every
    project's `_src_path` names) and pushes `main` and the tag. A snapshot holds only the paths in `.mirror-paths`, never
@@ -30,7 +33,8 @@ The canaries are in `scripts/canary.list`: Calendar Forge and Tend, on OneDev. A
    Read the job's log before you roll out: a project's `copier update` needs the tag on the mirror. The job's secrets are
    `MIRROR_DEPLOY_KEY` (an SSH key, write deploy key on the mirror repo only) and `SCRUB_DENYLIST`. By hand, in a clone
    with every tag: `scripts/publish-mirror.sh <mirror>` is a dry run that lists each snapshot's files; add `--apply`
-   to push.
+   to push. When the job fails on a manifest that is older than `main`'s, publish by hand with
+   `scripts/publish-mirror.sh --apply --binaries <main's .mirror-binaries> <mirror url>`.
 7. **Roll out** to every project (below).
 
 A bare `git tag` skips the canary check. Use `scripts/release.sh`.

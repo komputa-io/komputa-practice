@@ -1,49 +1,40 @@
 ---
 title: How it fits
-description: The three places the practice lives, how a project connects to it, and how a rule changes.
+description: The three ownership layers of Komputa Practice, how rules and guards reach every agent, and how review findings climb the funnel.
+sidebar:
+  order: 1
 ---
 
-The practice keeps three kinds of thing apart, because each has a different
-owner and a different audience.
+Komputa Practice separates three concerns with distinct owners and lifecycles:
 
-| Part | What it holds | Who may have it |
+| Layer | What it holds | Owner |
 |---|---|---|
-| **The practice** (this repo) | The house rules (`skills/house-*`), the skill that feeds review findings back into them (`skills/standards-feedback`), the guard hooks (`gates/`), the herdr skill, the `practice-help` skill that says which tier, playbook and skills fit a task, and these docs | Anyone you share the practice with |
-| **A project repo** | Its code, and in its `CLAUDE.md` only what an agent cannot find in the code: the project profile, the forge, the project map | That project's team |
-| **Your environment** | Your machines, your own tool skills, the forge address, the package registry, the secret tool | You alone |
+| **The practice** (`komputa-practice`) | Working rules (`rules/`), PreToolUse guards (`gates/`), client adapters (`adapters/antigravity/`, `adapters/pi/`), bundled house skills (`skills/house-*`, `skills/briefing`, `skills/herdr`, `skills/practice-help`, `skills/standards-feedback`), Copier project template (`template/`), and these docs. | Shared across every team and public users. |
+| **A project repo** | Source code, tests, `scripts/gate.sh`, CI workflows, `.copier-answers.yml`, and `AGENTS.md` (with `CLAUDE.md` importing `@AGENTS.md`) holding only project-specific facts: profile, forge, and map. | That repository's engineering team. |
+| **Your environment** | Forge credentials, secret-manager command (`vault_command`), personal model sheet, and optional org-level `komputa-env.yml`. | The individual engineer or organisation — never committed to the practice. |
 
-Nothing in the practice names your environment. Where a hook or a rule needs
-a fact about it, it reads a setting (for example `HOOK_SECRET_TOOL` for the
-secret tool) or the project's `CLAUDE.md` names it (for example the forge).
+Nothing in `komputa-practice` hardcodes personal hosts, private registries, or credentials. Where a guard or script needs an environment value, it reads an environment variable (such as `HOOK_SECRET_TOOL`) or the repository's `AGENTS.md`.
 
-## How the rules reach an agent
+## How rules and guards reach every agent
 
-The house rules are Agent Skills: a folder with a `SKILL.md`. A skills tool
-such as skillshare links each folder into every agent you use, so an agent
-loads `house-architecture` and the language's house skill when its task
-matches. The rules are written for any agent framework, or none.
+- **Skills** follow the open Agent Skills format (`skills/<name>/SKILL.md` plus `references/`). `scripts/install.sh` links them into Antigravity, Pi, and Claude Code so every agent loads `house-architecture` and the relevant language skill when the task matches.
+- **Rules** live in `rules/working-rules.md` (kept concise so it stays well within every client's rule budget) and load automatically via the Antigravity adapter, Pi `@path` import expansion, or `~/.claude/CLAUDE.md`. Project-level rules live in `AGENTS.md` with `CLAUDE.md` importing `@AGENTS.md`.
+- **Guards** in `gates/` implement a single tool-call contract (`gates/CONTRACT.md`). Antigravity runs them via `adapters/antigravity/dispatch.mjs` (`BeforeTool`), Pi via `adapters/pi/dispatch.ts`, and Claude Code via `gates/gates.json` (`PreToolUse`). `gates/check-live.sh` detects drift between your checkout and live installed guards.
 
-The guard hooks run before a tool call. They are plain copies in the agent's
-hooks folder (for Claude Code, `~/.claude/hooks/`), registered from
-`gates/gates.json`. `gates/check-live.sh` reports a copy that drifted from
-this repo, and a hook that would not block if it failed to start.
+## Precedence when instructions disagree
 
-## Who wins when they disagree
+1. The repository's `AGENTS.md` (or an ADR in that repo) wins for that repository.
+2. Bundled house skills (`skills/house-*`) win over third-party skills or generic workflows.
+3. General defaults apply everywhere else.
 
-1. The project's `CLAUDE.md`, or an ADR in that project, for that project.
-2. The house skills, over any other installed skill or workflow.
-3. Everything else.
+## How a review finding becomes a permanent defence
 
-## How a rule changes
+A recurring mistake caught in review is treated as a gap in the practice, not merely a one-off bug. `skills/standards-feedback` routes each finding to the highest layer of the [quality funnel](/explanation/quality-funnel) that can hold it:
 
-A mistake that a house rule should have prevented is a defect in the rules,
-not only in the code. After a review, `standards-feedback` sorts each finding:
+- **Project-specific issue**: fix in the repo or file an issue there.
+- **Missing or unclear rule**: update the relevant house skill in `komputa-practice`.
+- **Buried rule**: promote key invariants from `references/` into `SKILL.md`.
+- **Unenforced rule**: add a deterministic check (lint rule, compiler diagnostic, template gate step, or PreToolUse guard) and record it in the [Enforcement matrix](/reference/enforcement).
+- **Missing project decision**: add a question to `copier.yml`.
 
-- **The project only**: fix it, or open an issue, in that repo.
-- **A rule is missing, unclear or contradicts another**: change the house skill here.
-- **A rule is too deep** (only in a `references/` file, or written for one kind of caller): move it into `SKILL.md`.
-- **A rule nothing enforces**: add a check that a tool runs (a build check, a gate step or a lint rule) and name it in the rule.
-- **A rule needs a fact the project never declared**: add a question to the project template.
-
-Prefer a check to more words. A merged change reaches every agent at its next
-sync, and every project at its next template update.
+Prefer an automated check over extra prose. Merged improvements propagate to engineers via `git pull && scripts/install.sh --agent <client> --apply` and to repositories via `copier update`.

@@ -3,7 +3,8 @@
 #   scripts/release.sh [--apply] [-m <message>] <version> <sha>
 # Run it in a clone of the template. It refuses unless scripts/canary.sh --apply wrote .canary/<sha>.pass for
 # this exact sha, and the sha is on origin/main. The tag is annotated; the message is -m, or the merged pull
-# request titles since the last tag. A dry run (the default) shows the tag and starts nothing.
+# request titles since the last tag. It dry-runs publish-mirror.sh on the tagged tree, with the .mirror-binaries from
+# that tree, so a binary the list lacks stops the tag, not the publish job after it. A dry run (the default) shows the tag and starts nothing.
 set -Eeuo pipefail
 shopt -s inherit_errexit
 trap 'printf "%s: line %d: %s exited %d\n" "${0##*/}" "$LINENO" "$BASH_COMMAND" "$?" >&2' ERR
@@ -34,6 +35,22 @@ record=${CANARY_DIR:-$(git rev-parse --show-toplevel)/.canary}/$full.pass
 [[ -f $record ]] || die "no canary pass record for ${full:0:12}: run scripts/canary.sh --apply ${full:0:12}"
 git merge-base --is-ancestor "$full" origin/main || die "${full:0:12} is not on origin/main"
 git rev-parse --verify -q "refs/tags/$version" >/dev/null && die "tag $version exists"
+
+# The publish job reads .mirror-binaries from the tagged tree: dry-run it here on that tree, with only this tag.
+here=$(cd "$(dirname "$0")" && pwd)
+chk=$(mktemp -d "${TMPDIR:-/tmp}/release-mirror.XXXXXX")
+trap 'rm -rf -- "$chk"' EXIT
+git init -q "$chk/r" && git init -q --bare "$chk/mirror.git"
+git rev-parse --path-format=absolute --git-common-dir | sed 's,$,/objects,' >"$chk/r/.git/objects/info/alternates"
+git -C "$chk/r" update-ref refs/heads/main "$full" && git -C "$chk/r" update-ref "refs/tags/$version" "$full"
+for f in binaries paths; do
+  git -C "$chk/r" show "$full:.mirror-$f" >"$chk/$f" 2>/dev/null || die "${full:0:12} has no .mirror-$f"
+done
+(cd "$chk/r" && "$here/publish-mirror.sh" --main-ref refs/heads/main --paths "$chk/paths" --binaries "$chk/binaries" "$chk/mirror.git") >"$chk/log" 2>&1 \
+  || {
+    cat "$chk/log" >&2
+    die "the mirror would refuse $version: list the new binaries in .mirror-binaries on main, then pick a new sha"
+  }
 
 if [[ -z $msg ]]; then
   last=$(git describe --tags --abbrev=0 --match 'v*' "$full" 2>/dev/null || true)

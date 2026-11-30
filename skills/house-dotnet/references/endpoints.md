@@ -26,7 +26,7 @@ internal static class GoalEndpoints
                 errors => errors.ToProblem()))
         .WithSummary("Creates a goal and returns its ID.");
 }
-// Bad (komputa, ScheduleEndpoints.cs): IResult and an anonymous object, so OpenAPI has no contract
+// Bad (OrderService, ScheduleEndpoints.cs): IResult and an anonymous object, so OpenAPI has no contract
 return Results.Ok(new { scheduleId, status = "updated" });
 ```
 
@@ -39,7 +39,7 @@ return Results.Ok(new { scheduleId, status = "updated" });
   and anonymous objects document nothing.
 - **One `ToProblem(this IReadOnlyList<Error> errors)` per service maps
   `ErrorType` to a status**: Validation 400, Unauthorized 401, Forbidden 403,
-  NotFound 404, Conflict 409, anything else 500.
+  NotFound 404, Conflict 409, transient upstream Failure 503, anything else 500.
 - **An upstream failure is `Error.Failure` from one `UpstreamError` factory that
   puts its kind in `Metadata["kind"]`** (`transient`, `auth_expired`,
   `permanent`). ErrorOr has no transient type. The retry owner reads the kind,
@@ -79,7 +79,10 @@ _goal = result.Value;
 - **One page mapping per app maps `ErrorType` to what the user sees**: NotFound
   calls `NavigationManager.NotFound()`, Validation puts each error on its field
   through the form's `ValidationMessageStore`, Unauthorized and Forbidden go to
-  sign-in or the forbidden page. Any other kind is a bug at a page, so it throws
-  to the error boundary.
+  sign-in or the forbidden page, Conflict shows an inline conflict message, and
+  a transient upstream `ErrorType.Failure` (503) renders a user-friendly
+  unavailable/retry banner rather than crashing the page. Only
+  `ErrorType.Unexpected` or an unhandled exception falls through to the error
+  boundary.
 - **A page passes a real token**: a `CancellationTokenSource` that the page
   cancels when it is disposed. `CancellationToken.None` belongs in tests only.

@@ -7,13 +7,18 @@
 ignore = []
 
 [licenses]
-# Add a licence only after a decision that it fits this project's own licence.
+# Common OSI-approved permissive & weak-copyleft licenses; adjust for your project's license.
 allow = [
   "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
   "BSD-3-Clause",
+  "BSL-1.0",
   "ISC",
   "MIT",
+  "MPL-2.0",
   "Unicode-3.0",
+  "Zlib",
 ]
 
 [bans]

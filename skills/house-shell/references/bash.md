@@ -44,8 +44,11 @@ die() {
 - **Exit 1 through `die()` on an error, and 2 with usage on misuse**, both to
   stderr.
 - **A Claude Code hook never exits 2 for misuse.** In a hook, 2 means block.
-- **Every exit path names its reason.** A success prints one summary line with
-  counts in and out.
+- **Every failure exit names its reason on stderr.** Operational and batch CLI
+  scripts also print one summary line on success with counts in and out (so
+  "processed 0 of 0" never looks like quiet success). Machine-parsed stdout
+  helpers, pipeline filters and hooks (such as PreToolUse guards) omit human
+  summary lines so they never corrupt structured stdout.
 - **Write data with `printf '%s\n'`. `echo` is fine for a fixed message.**
   `echo "$v"` prints nothing when `$v` is `-n`.
 
@@ -55,5 +58,6 @@ die() {
   match there.
 - **Give `ssh` inside a `while read` loop `-n`.** Without it ssh reads the loop's
   stdin, and the loop ends after the first line.
-- **Homelab scripts target the bash that Debian stable ships**: no `${ cmd; }`,
-  `GLOBSORT` or `source -p`, which only newer bash has.
+- **Server scripts targeting Debian stable stay within its shipped bash
+  version**: no `${ cmd; }`, `GLOBSORT` or `source -p`, which only newer bash
+  has.

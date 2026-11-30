@@ -32,11 +32,9 @@ We measured every session from its Claude Code transcript (`~/.claude/projects/<
 
 | Change | Where | How it works |
 |---|---|---|
-| Size briefs to finish under about 200k: about two deliverables, or three only when each one is small; split bigger jobs into parts on one branch | `rules/working-rules.md`, `skills/herdr/SKILL.md` "Brief" | The lead writes part a, merges or stacks it, then writes part b from part a's report. 300k stays as the hard cap. |
-| A budget for the lead: write a handoff at about 250k | `rules/working-rules.md`; `skills/herdr/scripts/budget-watch` | `budget-watch` now also reads the lead's own `ctx` from its screen (`hc read --lines 8 "$HC_TERMINAL_ID"`) and sends the lead one message when it passes the lead cap (third argument, default 250). The lead writes a handoff at the next quiet point; a fresh lead starts near 30k. |
-| Wait out of context | `skills/herdr/scripts/wait-event`; `skills/herdr/SKILL.md` "Wait" | The lead runs `wait-event` as a background command. It loops `hc wait` itself and ends with one line only when a worker sends a message, exits, errors or is blocked on a prompt. Timeouts and plain status changes do not end it. `--until '<command>' --every <s>` also ends it when a command exits 0, for example a CI check. The lead wakes once per real event. |
-
-`wait-event` reads the JSON that `hc wait` prints: a top-level `from` is a message; a child with an `exit_code`, a `blocked` or `error` status, or an exit reason is an event. With no live child, `hc wait` returns at once, so the script sleeps for `--every` seconds before it asks again. Its tests (`skills/herdr/scripts/tests/test_wait_event.py`) play a sequence of `hc wait` answers through a stub `hc` and check where it stops.
+| Size briefs to finish under about 200k: about two deliverables, or three only when each one is small; split bigger jobs into parts on one branch | `rules/working-rules.md`, `skills/herdr/SKILL.md` | The lead writes part a, merges or stacks it, then writes part b from part a's report. 300k stays as the hard cap. |
+| A budget for the lead: write a handoff at about 250k | `rules/working-rules.md`, `adapters/pi/budget.ts`, `watcher/practice-watch` | When a session approaches ~250k tokens, it writes a concise handoff at the next quiet point and starts a fresh session near ~30k tokens. |
+| Wait out of context (no foreground polling) | Antigravity reactive wakeup, `gates/block-foreground-wait.sh`, `skills/herdr/assets/stall-watch.sh` | Antigravity wakes reactively when background tasks or subagents finish with zero polling turns. In Herdr worker fleets, `block-foreground-wait.sh` blocks foreground wait loops and `stall-watch` monitors children out of band so the lead wakes only on real completion or stall events. |
 
 ## How we judge the two-deliverable size
 

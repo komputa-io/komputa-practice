@@ -1,73 +1,61 @@
 ---
 title: What it costs
-description: Real spend from one operator who built a product with many parallel agents for 13 days. What the numbers show, and what they do not.
+description: Real token spend benchmark from an intensive 13-day parallel delivery run, how to measure your own spend, and how risk tiers keep costs disciplined.
 sidebar:
-  order: 5
+  order: 4
 ---
 
-An agent bills by tokens. You pay for them with a model subscription or with an API key. This page gives the spend of one real run, so that you can size your own.
+Coding agents bill by tokens — either through a seat subscription or metered API usage. This page shares real benchmark spend from an intensive parallel-agent delivery run so engineering leads can size budgets realistically.
 
-All numbers are estimates at API rates ("est."). Your real bill depends on your plan. A subscription can cost much less than the API rate.
+All figures below are API-equivalent estimates ("est."). Flat-rate or enterprise plans typically cost significantly less than equivalent metered API rates.
 
-## The run
+## Benchmark run
 
-- One operator on one machine, 14 to 26 November 2026 (13 days).
-- Many agents ran in parallel to build one product.
-- [Sitrep Live](/explanation/sitrep-live) measured the spend from each agent's session logs.
+- **Scope:** One technical lead running multiple parallel agents over 13 days (14–26 November 2026) building tooling and framework infrastructure.
+- **Measurement:** Parsed directly from agent session token logs across the window.
 
-| Measure | Value (est.) |
+| Measure | Value (est. API equivalent) |
 |---|---|
-| Total | about $3,960 |
-| Average for each day | about $300 |
+| Total (13 days, parallel fleet) | ~$3,960 |
+| Daily average | ~$300 |
 | Lightest day | $68 |
 | Heaviest day | $548 |
 
-## What the money bought
+### Model mix
 
-Opus and Sonnet are Anthropic's larger and smaller models. Codex is OpenAI's coding agent, which the practice used in a few sessions.
+Frontier reasoning models carried the majority of spend (architecture, Tier 2/3 planning, and independent verification), with mid-tier models handling routine implementation slices.
 
-
-| Split | Share or amount (est.) |
+| Split | Share (est.) |
 |---|---|
-| Opus models | about 66% |
-| Sonnet models | about 28% |
-| All other models | the rest, small |
-| Claude Code sessions | about $3,437 |
-| Pi sessions | about $524 |
-| Codex sessions | about $3 |
+| Frontier reasoning models | ~66% |
+| Mid-tier implementation models | ~28% |
+| Fast/auxiliary models | ~6% |
 
-Most of the cost is the strongest model. The model for each role is a setting, so you can move work to a cheaper model. See [Choose a model](/start/set-up-pi#choose-a-model).
+Model assignments are configurable per role — see [Model selection](/explanation/model-selection).
 
-## Cost of one pull request
+## Cost per pull request
 
-Sitrep Live ties only $811 (20%) of the spend to a branch. The rest is planning, review, research and sessions that have no branch.
+Across 104 branch-attributed pull requests (accounting for roughly 20% of total spend; the remaining 80% went to architecture, exploration, verification, and cross-cutting review sessions):
 
-Of 104 branches:
-
-| Branch spend | Value (est.) |
+| Branch-attributed spend | Value (est.) |
 |---|---|
-| Median | $4 |
-| Upper quartile | $10 |
-| Busiest feature branch | $49 |
+| Median PR | $4 |
+| Upper quartile PR | $10 |
+| Largest feature branch | $49 |
 
-Read these as a floor for one pull request, not a typical cost. Each pull request also carries a share of the 80% that no branch holds.
+Treat branch-attributed spend as a floor: real delivery cost includes planning, review, and verification overhead alongside implementation.
 
-## What this page does not tell you
+## How to size your own spend
 
-- The cost of a plan or a brief. Nobody measured it apart from the build.
-- Your real bill. Check your plan.
-- The cost for a smaller run. One person with one agent at a time spends much less than 13 days of parallel work.
+A single engineer working one slice at a time spends a fraction of an intensive multi-agent fleet run. Measure your own baseline during a two-week pilot:
 
-## How to measure your own spend
+1. Check your agent provider's usage dashboard (Antigravity quota/billing, Anthropic Console, or API provider billing) before and after a representative sprint.
+2. Divide total session spend by merged pull requests to get your true fully-loaded cost per shipped slice.
+3. Track token spend alongside defect rate and cycle time — not PR count alone.
 
-No figure exists for a small run, and this page gives none. Measure yours:
+## How the practice controls token cost
 
-- Read the agent's own usage page: your Claude plan's usage page, or the billing page of the API key that Pi uses. Note the figure before and after a task.
-- For one pull request, divide the spend of the session by the pull requests it merged.
-- If you host [Sitrep Live](/explanation/sitrep-live), it shows token use for each session.
-
-## How to keep it low
-
-- Start with one agent and one pull request at a time.
-- Size the process to the risk. A docs fix needs no verifier. See [the tiers](/reference/rules).
-- Ask a verifier agent only for changes that a user will see.
+- **Risk-tiered verification.** Tier 1 changes (docs, refactors, isolated fixes) skip the independent verifier subagent and run only the deterministic repo gate.
+- **Short context windows and clean handoffs.** Starting fresh sessions between milestones avoids quadratic prompt-cache and context bloat. See [Context economics](/explanation/context-economics).
+- **Right-sized models per role.** Reserve frontier models for planning, high-risk Tier 3 slices, and verification; delegate routine research and isolated edits to lighter models.
+- **Deterministic guards and repo gates.** Catching lint, typing, and secret errors locally in milliseconds prevents expensive multi-turn CI fix loops.

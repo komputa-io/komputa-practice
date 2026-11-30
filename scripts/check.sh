@@ -3,7 +3,7 @@
 #   scripts/check.sh
 # It finds scripts and tests from git, so a new one is checked with no edit
 # here. It runs the steps in parallel, prints each step's output together in
-# the order below, then names each step that failed. A step started with `late` runs alone, after the others.
+# the order below, then names each step that failed. Timing-sensitive steps run alone, after the parallel steps settle.
 # Exit 0: all steps passed. 1: a step failed. 2: wrong arguments.
 set -Eeuo pipefail
 shopt -s inherit_errexit
@@ -49,26 +49,13 @@ step() {
   launch "s$n" "$@"
 }
 
-# late <name> <command...>: like step, but it starts after every other step has ended, and alone. A step that
-# measures time (a test with a 10 s budget, the skill scan's own 5 s limit) failed about one run in two when the
-# other steps shared the machine with it (#490).
-late_ids=() late_cmds=()
-late() {
-  local name=$1
-  shift
-  n=$((n + 1))
-  names+=("$name") ids+=("s$n")
-  late_ids+=("s$n") late_cmds+=("$(printf '%q ' "$@")")
-}
-
-# parallel <function arg-lists...>: runs each command line of a group at once; the group fails when any does.
-# Each command's output stays together, in the order given.
+# run_all <script...>: runs each test script in parallel; fails when any does.
+# Each script's output stays together, in the order given.
 run_all() {
-  local g=$RANDOM$RANDOM i=0 rc=0 cmd
-  for cmd in "$@"; do
+  local g=$RANDOM$RANDOM i=0 rc=0 t
+  for t in "$@"; do
     i=$((i + 1))
-    # shellcheck disable=SC2086 # a command line of words, no quoting needed
-    launch "$g-$i" $cmd
+    launch "$g-$i" "./$t"
   done
   for ((j = 1; j <= i; j++)); do
     # shellcheck disable=SC2310 # collect returns the step's exit code; it is read here, not by set -e
@@ -98,9 +85,60 @@ for f in "${files[@]}"; do
 done
 
 run_tests() {
-  local t cmds=()
-  for t in "${tests[@]}"; do cmds+=("./$t"); done
-  run_all "${cmds[@]}"
+  run_all "${tests[@]}"
+}
+
+# Scrub check: in CI (or when SCRUB_DENYLIST is set, or the default denylist file exists), enforce the denylist strictly.
+# On a fresh local devbox without a private denylist and with CI unset, warn and run the pattern-only scan.
+run_scrub() {
+  local denylist=${SCRUB_DENYLIST:-$HOME/.config/komputa/public-denylist.txt}
+  if [[ -z ${SCRUB_DENYLIST-} && ! -f $denylist && -z ${CI-} ]]; then
+    printf 'check: warning: no denylist at %s and SCRUB_DENYLIST is unset; running pattern-only scrub check\n' "$denylist" >&2
+    : >"$out/empty-denylist"
+    SCRUB_DENYLIST="$out/empty-denylist" scripts/scrub-check.sh
+    return
+  fi
+  scripts/scrub-check.sh
+}
+
+# Keep skill frontmatter descriptions crisp (<= 45 words and <= 320 chars) so startup context stays lean.
+skill_descriptions() {
+  python3 -c '
+import glob, re, sys
+bad = 0
+for p in sorted(glob.glob("skills/*/SKILL.md")):
+    txt = open(p, encoding="utf-8").read()
+    m = re.search(r"^description:\s*(.*?)(?=^[a-zA-Z0-9_-]+:|^---)", txt, re.M | re.S)
+    if not m:
+        print(f"check: {p}: missing frontmatter description", file=sys.stderr)
+        bad = 1
+        continue
+    desc = " ".join(m.group(1).strip().strip("\"\x27").split())
+    words, chars = len(desc.split()), len(desc)
+    if words > 45 or chars > 320:
+        print(f"check: {p}: description too long ({words} words, {chars} chars; max 45 words / 320 chars)", file=sys.stderr)
+        bad = 1
+sys.exit(bad)
+'
+}
+
+# Every skill ships evals/trigger.json: a non-empty JSON array of {query, should_trigger} entries.
+trigger_evals() {
+  local d f rc=0
+  for d in skills/*/; do
+    [[ -d $d ]] || continue
+    f="${d}evals/trigger.json"
+    if [[ ! -f $f ]]; then
+      printf 'check: missing %s\n' "$f" >&2
+      rc=1
+      continue
+    fi
+    if ! jq -e 'type == "array" and length > 0 and all(.[]; type == "object" and (.query | type == "string" and length > 0) and (.should_trigger | type == "boolean"))' "$f" >/dev/null 2>&1; then
+      printf 'check: %s: expected a non-empty JSON array with query and should_trigger fields\n' "$f" >&2
+      rc=1
+    fi
+  done
+  return "$rc"
 }
 
 # The herdr skill, its templates and its role-args script name no model: the role's line in pstack-models.md sets it, so a model name here
@@ -127,28 +165,10 @@ js_syntax() {
   return "$rc"
 }
 
-# The app (Sitrep Live): lint, the protocol copy, types and tests. It needs its dependencies (`npm ci` in app/). mise gives
-# the Node that app/mise.toml pins; CI has that Node already.
-app_checks() {
-  [[ -f app/package.json ]] || return 0
-  [[ -d app/node_modules ]] || {
-    printf 'check: app/node_modules is missing; run npm ci in app/\n' >&2
-    return 1
-  }
-  local run=()
-  command -v mise >/dev/null && run=(mise exec --)
-  local s cmds=()
-  for s in lint check:protocol typecheck test; do cmds+=("app_script $s"); done
-  run_all "${cmds[@]}"
-}
-app_script() { (cd app && "${run[@]}" npm run --silent "$1"); }
-
-# The herdr mod (Sitrep Live in the herdr window): its pure logic, with Node's own test runner on the Node that app/ pins.
+# The local-only Herdr Operator Inbox mod: pure logic tests with plain Node.
 herdr_checks() {
   [[ -f herdr/sitrep-live/logic.test.mjs ]] || return 0
-  local run=()
-  command -v mise >/dev/null && run=(mise exec --)
-  (cd app && "${run[@]}" node --test ../herdr/sitrep-live/logic.test.mjs)
+  node --test herdr/sitrep-live/logic.test.mjs
 }
 
 # Dependency scan: Trivy over the lock files, same rules as the template's gate (template/scripts/gate.sh.jinja). HIGH or
@@ -162,13 +182,23 @@ trivy_scan() {
   done < <(git ls-files -- 'uv.lock' '*/uv.lock' 'package-lock.json' '*/package-lock.json' 'packages.lock.json' '*/packages.lock.json')
   ((${#locks[@]})) || return 0
   if [[ -f $ignore ]]; then
-    awk '
+    local today
+    today=$(date -u +%Y-%m-%d)
+    awk -v today="$today" '
       function check() { if (open && !has) { printf "%s: line %d: the entry has no statement (the reason)\n", FILENAME, open; bad = 1 } }
       /^[[:space:]]*-[[:space:]]+id:/ { check(); open = NR; has = 0 }
       /^[[:space:]]+statement:[[:space:]]*[^[:space:]]/ { has = 1 }
+      /^[[:space:]]+expired_at:[[:space:]]*["\047]?[0-9]{4}-[0-9]{2}-[0-9]{2}/ {
+        match($0, /[0-9]{4}-[0-9]{2}-[0-9]{2}/)
+        d = substr($0, RSTART, RLENGTH)
+        if (d < today) {
+          printf "%s: line %d: expired_at %s is in the past (today %s)\n", FILENAME, NR, d, today
+          bad = 1
+        }
+      }
       END { check(); exit bad }
     ' "$ignore" >&2 || {
-      printf 'check: %s: give each entry a statement that says why the finding is accepted\n' "$ignore" >&2
+      printf 'check: %s: give each entry a statement and remove or renew any past expired_at date\n' "$ignore" >&2
       return 1
     }
   fi
@@ -188,7 +218,7 @@ trivy_scan() {
   }
 }
 
-step scrub scripts/scrub-check.sh
+step scrub run_scrub
 step 'no model names' no_model_names
 step shellcheck tool --from shellcheck-py shellcheck -- "${scripts[@]}"
 # actionlint reads the workflows and runs shellcheck on their `run:` text. actionlint-py downloads the pinned
@@ -198,13 +228,12 @@ step shfmt tool --from shfmt-py shfmt -d -- "${scripts[@]}"
 step 'ruff format' tool ruff format --check .
 step 'ruff check' tool ruff check .
 step 'js syntax' js_syntax
-late app app_checks
 step 'herdr mod' herdr_checks
 step 'skill refs' scripts/check-skill-refs.sh
+step 'skill descriptions' skill_descriptions
+step 'trigger evals' trigger_evals
 # The process playbooks: structure always; named skills against the installed ones where any are found.
 step 'playbooks' python3 scripts/playbooks.py check
-# SkillSpector over skills/: static analysis only, no model, no network. Accepted findings: .skillspector-baselines/.
-late 'skill scan' scripts/skill-scan.sh
 step 'trivy' trivy_scan
 step 'shell tests' run_tests
 
@@ -213,12 +242,12 @@ settle() {
   until [[ -f $out/$1.rc ]]; do wait -n 2>/dev/null || sleep 0.1; done
 }
 for id in "${ids[@]}"; do
-  [[ " ${late_ids[*]-} " == *" $id "* ]] || settle "$id"
+  settle "$id"
 done
-for i in "${!late_ids[@]}"; do
-  eval "launch ${late_ids[$i]} ${late_cmds[$i]}"
-  settle "${late_ids[$i]}"
-done
+# SkillSpector over skills/: static analysis only, no model, no network. Accepted findings: .skillspector-baselines/.
+# Runs alone after parallel steps settle so CPU contention does not trip its 5 s per-file limit (#490).
+step 'skill scan' scripts/skill-scan.sh
+settle "${ids[-1]}"
 
 failed=()
 for i in "${!ids[@]}"; do

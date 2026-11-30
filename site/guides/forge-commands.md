@@ -5,9 +5,9 @@ sidebar:
   order: 10
 ---
 
-The practice works on GitHub and on OneDev. The agent picks the command for your forge from the `forge` answer in your project. Use this page when you run a command yourself, or when you read what the agent ran.
+The practice works on GitHub and on OneDev. The agent picks the command for your forge from the `forge` answer in your project. Use this page when you run a command yourself, or when you inspect what an agent ran.
 
-GitHub uses `gh`. OneDev uses `odev`, a command-line tool for OneDev. Sign in to the one that you use before you start.
+GitHub uses `gh`. OneDev uses `odev`. Sign in to the CLI for your forge before you start.
 
 ## Commands
 
@@ -22,10 +22,19 @@ GitHub uses `gh`. OneDev uses `odev`, a command-line tool for OneDev. Sign in to
 
 ## Differences that matter
 
-- **The full SHA.** Both merge commands tie the merge to the commit whose checks were green. OneDev accepts only the full 40-character SHA. Get it with `git rev-parse origin/<branch>`.
-- **The commit in the checks list.** OneDev builds a preview of the merge, so the commit in `odev pr checks` is not the head of your branch. Do not paste it into the merge command. Use the head of your branch.
-- **Issue fields.** A OneDev issue needs its custom fields (`Type`, `Triage` and others). The server names a missing one in its error. A GitHub issue uses labels.
-- **Branch protection.** On GitHub, set it in the repo settings, under Branches. On OneDev, run `odev branch protect main --require-job check --prevent-force-push --prevent-deletion`, and add a `--require-job` for each job that must pass.
-- **Deleting the branch on merge.** Both commands above take `--delete-branch`. Without it the branch stays on the forge.
+- **The full SHA.** Both merge commands tie the merge to the exact commit whose checks passed. OneDev requires the full 40-character SHA; get it with `git rev-parse origin/<branch>`.
+- **The commit in the checks list.** OneDev builds a merge preview, so the commit hash printed by `odev pr checks` is the preview commit, not your branch head. Always pass your branch head SHA (`git rev-parse origin/<branch>`) to `odev pr merge --head`.
+- **Issue fields.** OneDev issues use server-defined custom fields (`Type`, `Triage`, `Priority`). GitHub issues use labels. Run `scripts/forge-setup.sh --forge github|onedev` to check or create the required vocabulary.
+- **Branch protection.** On GitHub, configure branch protection in repository settings under **Branches**. On OneDev, protect `main` with the template's PR job names:
 
-The words that each forge uses for an issue (state, priority, type) are on [Forge vocabulary](/conventions/forge-vocabulary). The merge rule and the pull request text are on [Commits and pull requests](/conventions/commits-and-pull-requests).
+  ```sh
+  odev branch protect main --require-job CI --require-job "Duplicate code" --prevent-force-push --prevent-deletion
+  ```
+
+  Add a `--require-job` flag for any other required job in `.onedev-buildspec.yml` (for example, the `komputa-practice` repository itself requires `check`, `template`, `docs`, and `Duplicate code`).
+- **Deleting the branch on merge.** Both merge commands pass `--delete-branch` so merged branches do not linger on the forge.
+
+## Next steps
+
+- [Forge vocabulary](/reference/conventions/forge-vocabulary): the triage, priority, state, and type words on OneDev and GitHub.
+- [Commits and pull requests](/reference/conventions/commits-and-pull-requests): merge rules, signing lines, and PR template sections.

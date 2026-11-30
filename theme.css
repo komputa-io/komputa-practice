@@ -35,12 +35,17 @@
   display: none;
 }
 
-/* Blume hides the header's "Work with Komputa" button on a phone, and its
-   menu drawer does not show it either. Show it: it fits beside the icons
-   down to a 320px screen. */
+/* On narrow phones (< 640px), show the Komputa mark cleanly beside the compact
+   "Work with Komputa" CTA instead of truncating the brand title to "Ko...". */
 @media (max-width: 639px) {
   header a[href="https://komputa.io"] {
     display: inline-flex;
     white-space: nowrap;
+    font-size: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    flex-shrink: 0;
+  }
+  header a[href="/"] span:not([aria-hidden]) {
+    display: none;
   }
 }

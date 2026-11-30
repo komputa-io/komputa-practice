@@ -14,8 +14,9 @@ the old one.
   `test_a_cleared_scene_keeps_no_copy`, `it("records volume")`. Not
   `Method_State_Result`.
 - **No abbreviations** beyond well-known ones and glossary terms.
-- **Casing and prefixes are the linters' job** (`.editorconfig` and analysers,
-  ruff `N`, ESLint naming). Do not restate them in prose.
+- **Casing and prefixes belong to editor and linter config** (`.editorconfig`
+  and .NET analysers, ESLint naming rules, or opt-in ruff `extend-select = ["N"]`
+  where a Python repo wants it). Do not restate them in prose.
 
 ## Refactoring scope
 

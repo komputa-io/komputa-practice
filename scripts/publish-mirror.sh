@@ -27,16 +27,19 @@ while (($#)); do
   case $1 in
     --apply) apply=1 ;;
     --paths)
-      shift || true
-      paths=${1-}
+      (($# > 1)) || die "$1 needs a value"
+      shift
+      paths=$1
       ;;
     --binaries)
-      shift || true
-      binaries=${1-}
+      (($# > 1)) || die "$1 needs a value"
+      shift
+      binaries=$1
       ;;
     --main-ref)
-      shift || true
-      trunk=${1-}
+      (($# > 1)) || die "$1 needs a value"
+      shift
+      trunk=$1
       ;;
     -*) die "unknown option $1" ;;
     *)
@@ -138,6 +141,7 @@ for tag in $tags; do
     path=${rec#*$'\t'}
     # shellcheck disable=SC2310 # allowed answers by status; a false is not an error
     if allowed "$path"; then
+      [[ $rec != 160000\ * ]] || die "$tag: '$path' is a gitlink (submodule); refused"
       printf '%s\0' "$rec" >>"$scratch/entries"
       count=$((count + 1))
     fi

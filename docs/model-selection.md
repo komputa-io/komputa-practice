@@ -20,17 +20,17 @@ A `claude` with no `--model` runs on the `"model"` in `settings.json`, which is 
 | `reviewer` | `judgment and prose` |
 | `verifier` | `verifier`, else `judgment and prose` |
 
-A lead (a session labelled `lead=1`; the watcher labels each top-level session so) is held to the `lead` line exactly. Sitrep Live warns ("lead off plan") when a lead runs another model family, stronger without a move-up reason or weaker at all, or, when the line names an effort and the session reports one, another effort. Nothing starts a lead on its line, so switch it with `/model` and `/effort`. A worker is flagged only when it runs a stronger model than its line.
+A lead (a session labelled `lead=1`; the watcher labels each top-level session so) is held to the `lead` line in the model sheet. Switch models deliberately with `/model` when moving between planning, implementation, and high-risk review.
 
 A tier 2 verifier runs as `verifier`: the lead starts the reviewer template with `--label role=verifier`, and `role-args` tries that line first. `reviewer` stays for adversarial review.
 
-A value is a model with an optional effort, as in `<model> @<effort>`. Without an effort, `default effort:` applies; `session` adds none. With no sheet, no such line or an unreadable value, `role-args` prints nothing and says so on stderr, so `claude` runs on the `"model"` in `settings.json`. `app/server/src/fleet/analysis/runner.ts` reads the same line format.
+A value is a model with an optional effort, as in `<model> @<effort>`. Without an effort, `default effort:` applies; `session` adds none. With no sheet, no such line or an unreadable value, `role-args` prints nothing and says so on stderr, so `claude` runs on the `"model"` in `settings.json`.
 
 ## A repo sheet and the local model
 
 A repo can keep its own sheet, `.claude/models.md` at the top of the checkout, in the same line format. Commit it. `role-args` reads it before the global sheet, so its line for a role wins. A role with no line there uses the global sheet.
 
-The value `local` runs a role on a local model, such as a coding model on the homelab GPU. A project opts in for one role with a line in its repo sheet, for example `bug-fix: local`. To opt out, delete the line. To run one task on it, or off it, start the worker with `--label model=local` or `--label model=<claude model>`.
+The value `local` runs a role on a local model, such as a coding model on a local GPU server. A project opts in for one role with a line in its repo sheet, for example `bug-fix: local`. To opt out, delete the line. To run one task on it, or off it, start the worker with `--label model=local` or `--label model=<claude model>`.
 
 `local` needs a Claude settings file at `~/.config/herdr-core/local-model.json` (or `$LOCAL_MODEL_SETTINGS`). The file is not in the repo, and it holds no secret:
 

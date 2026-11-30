@@ -22,6 +22,7 @@ case "$1 $2" in
   "pr view")
     case "$*" in
       *headRefOid*) if [ -n "$GH_HEAD_AFTER" ] && grep -q -e --watch "$STUB_LOG"; then echo "$GH_HEAD_AFTER"; else echo "${GH_HEAD:-$SHA}"; fi ;;
+      *mergeStateStatus*) printf '%s\t%s\n' "${GH_STATE:-MERGED}" "${GH_MERGE_STATE:-CLEAN}" ;;
       *) echo "${GH_STATE:-MERGED}" ;;
     esac
     ;;
@@ -112,6 +113,7 @@ if grep -q -F -e "hc send" "$root/log"; then
   fail=1
 fi
 run "a merge that never lands times out, no merge-ready sent" 4 "not merged after" GH_STATE=OPEN MERGE_ON_GREEN_TIMEOUT=0
+run "a PR with merge conflicts fails fast instead of spinning" 5 "cannot merge (state=OPEN, mergeState=DIRTY)" GH_STATE=OPEN GH_MERGE_STATE=DIRTY MERGE_ON_GREEN_TIMEOUT=60
 run "a sha that is not the forge head is refused before any merge" 6 "not the head of #7" GH_HEAD=$other
 run "a sha that is not the local HEAD is refused before any merge" 6 "not the local HEAD" SHA_ARG=$other
 if grep -q -F -e "pr merge" "$root/log"; then

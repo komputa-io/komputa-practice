@@ -1,0 +1,47 @@
+# AGENTS.md
+
+{{ project_name }}: {{ description }}
+
+{% set house_langs = languages | reject('equalto', 'rust') | list -%}
+The house skills hold the coding rules: `house-architecture`{% if house_langs %}, {% for l in house_langs %}`house-{{ l }}`{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}{% if 'rust' in languages %} (and `cargo clippy -D warnings` / `cargo deny` for Rust){% endif %}, plus `house-otel` for running services.
+This file holds only what an agent cannot discover from the code, the tests, and the tools. {% if forge == 'onedev' %}Open work is OneDev issues in the states Open, In Progress, and In Review (`odev issue list --state Open`, then `--state "In Progress"` and `--state "In Review"`).{% else %}Open work is GitHub issues (`gh issue list --state open`).{% endif %} Hard decisions are ADRs in `{{ adr_dir }}/`. Domain terms are in `CONTEXT.md`.
+{% if pstack_plugin and kind in ["app", "cli"] %}
+## pstack
+
+The file below specifies when optional pstack runs in this project (tier 2 and 3 work only; tier 1 stays in-session):
+
+@.claude/pstack-mandate.md
+{% endif %}
+## Project profile
+
+- Tenants now: {{ tenants_now }}
+- Tenants later: {{ tenants_later }}
+- Users now: {{ users_now }}
+- Users later: {{ users_later }}
+
+## Project map
+
+<!-- One line per top-level folder: what lives there. -->
+
+<important if="you need to run commands to build, test, lint, run or deploy, or you add a check">
+Read `scripts/gate.md` first: the gate commands, the budgets and the rules for
+this repo's own checks. The template owns that file, and `copier update` keeps
+it current. Where this file and `scripts/gate.md` differ on the gate,
+`scripts/gate.md` is right.
+</important>
+
+<important if="you are opening or describing a pull request">
+{%- if forge == 'onedev' %}
+- The forge is OneDev through `odev`, never `gh`.
+- Run `odev pr template` first. `odev pr create` refuses a description that is
+  missing a required section.
+{%- else %}
+- The forge is GitHub through `gh`.
+- Fill in every section of `.github/pull_request_template.md` that applies;
+  Why, Test plan and Verification are required.
+- The weekly refresh (`.github/workflows/update-deps.yml`) opens its PR from the
+  `update-deps` environment using `DEPS_PR_TOKEN` (a fine-grained token with Contents
+  and Pull requests read/write on this repo — never Workflows write), so the PR's own
+  gate runs. Turn on the repo setting "Allow auto-merge".
+{%- endif %}
+</important>

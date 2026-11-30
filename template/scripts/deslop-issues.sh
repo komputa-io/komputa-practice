@@ -91,10 +91,11 @@ cluster_body() { # one cluster as JSON on stdin
   printf '<!-- deslop-cluster: %s -->\n**Deslop found duplicate code** (%s, mass %s, %s copies).\n\nLocations:\n' \
     "$(jq -r .id <<<"$c")" "$(jq -r '.kind | gsub("_"; " ")' <<<"$c")" "$(jq .mass <<<"$c")" "$(jq '.occurrences | length' <<<"$c")"
   jq -r '.occurrences[:10][] | "- `\(.path):\(.start_line)-\(.end_line)`"' <<<"$c"
-  local path from to
-  read -r path from to < <(jq -r '.occurrences[0] | "\(.path) \(.start_line) \(.end_line)"' <<<"$c")
-  printf '\nThe duplicated lines, from the first location:\n\n~~~~\n%s\n~~~~\n\n**Suggested merge.** %s\n' \
-    "$(sed -n "${from},$((to < from + 14 ? to : from + 14))p" "$path" 2>/dev/null)" "$(suggest "$(jq -r .kind <<<"$c")")"
+  local path from to snippet
+  IFS=$'\t' read -r path from to < <(jq -r '.occurrences[0] | [.path, (.start_line | tostring), (.end_line | tostring)] | @tsv' <<<"$c")
+  snippet=$(sed -n "${from},$((to < from + 14 ? to : from + 14))p" "$path" 2>/dev/null || true)
+  printf '\nThe duplicated lines, from the first location:\n\n~~~~~\n%s\n~~~~~\n\n**Suggested merge.** %s\n' \
+    "$snippet" "$(suggest "$(jq -r .kind <<<"$c")")"
   printf '\nEstimate: S (S–M). Basis: a machine-filed duplicate; one extraction, as in a typical Deslop cluster.\n'
 }
 standing_body() { # the number of issues filed tonight
@@ -188,10 +189,6 @@ else
   }
 fi
 
-# The state is written before any issue call, so a refused issue never loses the baseline.
-mkdir -p "$(dirname "$state")"
-jq .state <<<"$plan" >"$state"
-
 filed=0 closed=0
 marked=$(list_marked)
 find_marked() { awk -F'\t' -v k="$1" '$1 == k { print $2 "\t" $3; exit }' <<<"$marked"; }
@@ -218,4 +215,7 @@ fi
 body=$(standing_body "$filed")
 hit=$(find_marked nightly)
 if [[ -n "$hit" ]]; then edit_issue "${hit%%$'\t'*}" "$body"; else create_issue "Deslop nightly" "$body" plain; fi
+# Persist state only after forge API calls succeed so transient outages never lose alerts.
+mkdir -p "$(dirname "$state")"
+jq .state <<<"$plan" >"$state"
 printf 'deslop-issues: filed %s, closed %s, standing issue %s\n' "$filed" "$closed" "$([[ -n "$hit" ]] && echo edited || echo created)"

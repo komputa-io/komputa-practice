@@ -7,9 +7,13 @@ import { setTimeout as sleep } from "node:timers/promises";
 const CLIENT = "dist/client";
 const ENTRY = "dist/server/entry.mjs";
 const PAGE = { title: "The life of a program", route: "/explanation/life-of-a-program" };
-// Each tab path in blume.config.ts. Blume serves no page at a tab root by itself.
-const TAB_ROOTS = [...readFileSync("blume.config.ts", "utf8").matchAll(/\{ label: "[^"]+", path: "([^"]+)"/g)].map(
+// Each tab path and redirect in blume.config.ts. Blume serves no page at a tab root by itself.
+const CONFIG_TEXT = readFileSync("blume.config.ts", "utf8");
+const TAB_ROOTS = [...CONFIG_TEXT.matchAll(/\{ label: "[^"]+", path: "([^"]+)"/g)].map(
   (match) => match[1],
+);
+const REDIRECTS = [...CONFIG_TEXT.matchAll(/\{ from: "([^"]+)", to: "([^"]+)", status: (\d+) \}/g)].map(
+  (match) => ({ from: match[1], to: match[2], status: Number(match[3]) }),
 );
 
 if (!existsSync(ENTRY)) {
@@ -108,6 +112,56 @@ const checks = [
       for (const src of missing) console.log(`  missing: ${src}`);
       console.log(`  ${links.length} image link(s) checked`);
       return links.length > 0 && missing.length === 0;
+    },
+  ],
+  [
+    `every redirect (${REDIRECTS.length}) returns its status and targets a 200 page`,
+    async () => {
+      let allOk = REDIRECTS.length > 0;
+      for (const { from, to, status } of REDIRECTS) {
+        const res = await fetch(`${base}${from}`, { redirect: "manual" });
+        const loc = res.headers.get("location") ?? "";
+        const target = await fetch(`${base}${to}`);
+        if (res.status !== status || !loc.endsWith(to) || !target.ok) {
+          console.log(`  FAIL ${from} -> ${to}: got ${res.status} (loc=${loc}), target=${target.status}`);
+          allOk = false;
+        }
+      }
+      console.log(`  ${REDIRECTS.length} redirect(s) checked`);
+      return allOk;
+    },
+  ],
+  [
+    "every internal page link in built HTML resolves without 404",
+    async () => {
+      const seen = new Set();
+      for (const file of htmlFiles(CLIENT)) {
+        for (const match of readFileSync(file, "utf8").matchAll(/href="(\/[^"?#]*)"/g)) {
+          const path = match[1];
+          if (
+            path.startsWith("/_astro/")
+            || path.startsWith("/brand/")
+            || path.startsWith("/figures/")
+            || path.endsWith(".png")
+            || path.endsWith(".svg")
+            || path.endsWith(".ico")
+            || path.endsWith(".css")
+            || path.endsWith(".js")
+            || path.endsWith(".xml")
+          ) {
+            continue;
+          }
+          seen.add(path);
+        }
+      }
+      const broken = [];
+      for (const route of [...seen].sort()) {
+        const res = await fetch(`${base}${route}`);
+        if (!res.ok) broken.push(`${route} (${res.status})`);
+      }
+      for (const item of broken) console.log(`  broken: ${item}`);
+      console.log(`  ${seen.size} internal route(s) checked`);
+      return seen.size > 0 && broken.length === 0;
     },
   ],
 ];

@@ -22,24 +22,33 @@ a seam. **Locality** means code that changes together lives together.
   shared types) lands before the features.
 - **Domain rules live in their slice.** A rule moves to a pure shared core when
   a second slice needs it.
-- **An app with a database keeps its entities and value types in the pure
-  core** (`<App>.Domain` in .NET), because the use cases and the data access
-  both need them. The data access maps them; it never defines one. The core
-  references nothing that does I/O, so its rules test with no setup.
+- **An app with a database keeps its entities and value types in a pure core**
+  (a `Domain/` folder at first, or `<App>.Domain` when split into separate
+  projects), because the use cases and the data access both need them. The data
+  access maps them; it never defines one. The core references nothing that does
+  I/O, so its rules test with no setup.
+- **Start a single-host app with 1–2 projects and folder-level vertical slices**
+  (`Features/<UseCase>/`, `Domain/`, `Infrastructure/`), held by architecture
+  tests or import-lint rules. Split into separate projects/packages
+  (`<App>.Domain`, `<App>.Infrastructure`, `<App>.Features`, and separate host
+  projects) only when a second host, independent deployment, or
+  compiler-enforced boundary seam actually demands it.
 - **At most three layers** between the entry point and the data: the host's
   adapter, the handler, the data access. A fourth needs
   an ADR.
 
 ## Hosts: one set of use cases, many callers
 
-An app outlives its first front end. A Blazor app may later need an API for a
-phone, a desktop app, a CLI or another service. When the use cases live inside
-the first host, each new caller is a refit.
+An app often outlives its first front end. A web app may later need an API for a
+phone, a desktop app, a CLI or another service. Keeping handlers decoupled from
+host types makes adding a second caller cheap without requiring a 4-project
+layout on day one.
 
-- **The use cases live in one module that no host owns** (`<App>.Features`, a
-  `features` package). Every host calls the same handlers: a web API, a
-  server-rendered UI, a CLI, a worker, a message consumer. A new host adds an
-  adapter, not a rewrite.
+- **Keep use cases host-neutral** (in `Features/` within a single-host app, or
+  extracted to a shared `<App>.Features` / `features` package once a second host
+  arrives). Every host calls the same handlers: a web API, a server-rendered UI,
+  a CLI, a worker, a message consumer. A new host adds an adapter, not a
+  rewrite.
 - **A host is a thin adapter.** It parses the input, takes the verified
   identity, calls the handler, and maps the result kind to its own output (see
   [errors.md](errors.md), "At the edge"). No business rule lives in a host.

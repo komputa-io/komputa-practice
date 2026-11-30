@@ -1,0 +1,16 @@
+[
+  {"query": "what happened overnight while the agents were running?", "should_trigger": true},
+  {"query": "give me a sitrep across all active sessions and repos", "should_trigger": true},
+  {"query": "give me a briefing on what landed today and what needs my attention", "should_trigger": true},
+  {"query": "catch me up on everything running right now", "should_trigger": true},
+  {"query": "morning brief: any blocked terminals, open PRs, or alerts?", "should_trigger": true},
+  {"query": "status check on the background /goal runs and Herdr panes", "should_trigger": true},
+  {"query": "anything waiting on me before I start work?", "should_trigger": true},
+  {"query": "which tier and playbook should I use for adding Stripe webhooks?", "should_trigger": false},
+  {"query": "start an hc owner worker in a Herdr pane for milestone 2", "should_trigger": false},
+  {"query": "set up a /goal session to run overnight until all tests pass", "should_trigger": false},
+  {"query": "feed this recurring PR review finding back into the house skills", "should_trigger": false},
+  {"query": "fix the failing SQLite migration test in app/db.py", "should_trigger": false},
+  {"query": "open a pull request on OneDev for the current branch", "should_trigger": false},
+  {"query": "investigate why production p95 latency spiked in SigNoz", "should_trigger": false}
+]

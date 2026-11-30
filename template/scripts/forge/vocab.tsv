@@ -1,10 +1,9 @@
-# The forge vocabulary: one row for each word the template's scripts and Sitrep Live use.
+# The forge vocabulary: one row for each word the template's scripts use.
 # Tab separated. group, word, OneDev, GitHub. In the OneDev column "Field=Value" is an issue
 # field (or a state); "confidential" is the issue flag. In the GitHub column the cell is a
 # label; "-" means none (GitHub has its own open and closed). Scripts read it with
 # scripts/forge/vocab.sh, scripts/forge-setup.sh checks and creates from it, and
-# scripts/audit-builds.py reads it in the practice repo. Keep the words the same as
-# app/server/src/fleet/forge/model.ts.
+# scripts/audit-builds.py checks conformance across repos.
 triage	needs-triage	Triage=needs-triage	needs-triage
 triage	ready-for-agent	Triage=ready-for-agent	ready-for-agent
 triage	needs-info	Triage=needs-info	needs-info

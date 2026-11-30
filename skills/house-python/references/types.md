@@ -41,13 +41,19 @@ class Kilograms:
 
 ## Annotations and signatures
 
-- **Below a 3.14 floor, open every module with
-  `from __future__ import annotations`. From 3.14, leave it out.** 3.14 defers
-  annotations itself, and PEP 749 deprecates the import once 3.13 reaches end of
-  life.
-- **Import a name that FastAPI, pydantic or FastMCP reads from an annotation for
-  real, never under `TYPE_CHECKING`.** They read annotations at run time, so the
-  app starts and its first request fails.
+- **Do not add `from __future__ import annotations` by default in modules with
+  runtime-evaluated annotations** (FastAPI routes, Pydantic models, FastMCP
+  endpoints, or SQLAlchemy 2.0 `Mapped[...]` models). Stringified annotations
+  can break or silently alter runtime resolution of local types, generics and
+  forward references. On Python 3.12+, native union (`X | None`) and builtin
+  generic (`list[str]`) syntax already works without the future import, and
+  Python 3.14 defers annotations natively (PEP 749). Use
+  `from __future__ import annotations` only in pure-typing modules below 3.14
+  that genuinely need unquoted forward references (or quote the single forward
+  reference instead).
+- **Import a name that FastAPI, pydantic, FastMCP or SQLAlchemy reads from an
+  annotation for real, never under `TYPE_CHECKING`.** They read annotations at
+  run time, so the app starts and its first request fails.
 - **Write `X | None` and `list[str]`, never `Optional` or `List`.**
 - **Type a decorator with `ParamSpec`**, or pyright loses the wrapped function's
   signature.

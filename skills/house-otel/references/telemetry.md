@@ -47,18 +47,18 @@ public async Task<ErrorOr<TResponse>> HandleAsync(TRequest request, Cancellation
 - **A span is an error only when we failed**: an unexpected failure, an upstream
   failure or an exception sets the error status and `error.type`. A caller's
   mistake (validation, not found, conflict, unauthorized) is only an outcome tag.
-  SigNoz counts error-status spans, so a sync failing on a dead upstream would
-  otherwise read 0% errors.
+  OTLP backends compute error rates from error-status spans, so a sync failing on
+  a dead upstream would otherwise read 0% errors.
 - **Record an exception once, at the unit-of-work boundary.** The decorator, a
   logging layer and the framework's handler can otherwise triple-count one
   failure.
-- **Stay on span events for exceptions while SigNoz reads only them.** OpenTelemetry
-  is deprecating the span event API for new code, in favour of logs. SigNoz builds
-  its Exceptions view from span events, and log records do not feed it. Move when
-  that changes.
+- **Record exceptions as span events until your OTLP backend ingests exception
+  log records.** OpenTelemetry is moving exception recording toward log records,
+  but several OTLP backends still build their exceptions view from span events
+  alone. Switch only after verifying your collector and backend.
 - **Loops and consumers call handlers, so they get the same span.** Work outside
-  a handler starts its own span. Acme's background syncs logged with an
-  empty `trace_id`.
+  a handler starts its own span, or background syncs log with an empty
+  `trace_id`.
 - **Keep metric tags bounded** (use case, outcome, source, model). Every distinct
   value is a new time series. A user, tenant or entity ID goes on the span.
 - **Make retries and breaker openings visible**: the resilience library's meter,
@@ -102,13 +102,15 @@ app, and its API), one trace covers what the user waited for.
 
 ```yaml
 OTEL_SERVICE_NAME: acme-api            # <product>-<component>
-OTEL_EXPORTER_OTLP_ENDPOINT: http://<signoz-host>:4318
+OTEL_EXPORTER_OTLP_ENDPOINT: http://<otlp-collector>:4318
 OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf   # .NET and the Python distro default to gRPC
-OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production,deployment.environment=production,service.namespace=acme,service.version=<semver>
+OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production,service.namespace=acme,service.version=<semver>
 ```
 
-- **Set these on every component.** Set both environment keys until SigNoz reads
-  the new one. `service.version` is the project's semver.
+- **Set these on every component.** Add the legacy `deployment.environment`
+  attribute alongside `deployment.environment.name` only if your OTLP backend
+  still reads the pre-stabilization key. `service.version` is the project's
+  semver.
 - **Name the trace source and the meter after the application, and register
   both.** An unregistered source exports nothing, silently.
 - **Switch telemetry off only with `OTEL_SDK_DISABLED=true` or an unset
@@ -126,20 +128,17 @@ OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production,deployment.envi
 - **Values go in fields, never in the text**: named placeholders or `extra={}`,
   never `{0}` or an interpolated string. The failure path logs the exception
   object.
-- **Every stdout line carries `trace_id`**, because Loki reads stdout.
+- **Every structured stdout log line carries `trace_id`** (and `span_id` where
+  available) so container log scrapers can correlate stdout logs with traces.
 - **A CLI or skill script gets no OTel**: an exit code, and one summary line
   with counts in and out. "Processed 0 of 0" must not look like success.
 
-## Python services
+## Language wiring
 
-- **Start a long-running Python service under `opentelemetry-instrument`**, with
-  its instrumentation packages in `pyproject.toml`, including
-  `opentelemetry-instrumentation-logging`. No runtime bootstrap. A sidecar that
-  called an instrumentor without the distro got a no-op tracer, and its spans
-  vanished.
-- **Do not add a second MCP instrumentor.** FastMCP emits MCP spans itself.
-- **Run one uvicorn worker per container, and never `--reload` outside
-  development.** Both break instrumentation.
+For language-specific OpenTelemetry bootstrap and runtime constraints — including
+Python `opentelemetry-instrument` and worker rules, .NET Aspire/OTel setup, and
+TypeScript/Next.js instrumentation — see `house-python`, `house-dotnet`, and
+`house-typescript`.
 
 ## LLM calls
 

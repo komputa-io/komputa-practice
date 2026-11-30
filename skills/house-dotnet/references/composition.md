@@ -1,15 +1,14 @@
 # Composition, options, time and logs
 
 ```csharp
-// Good (illustrative): Program composition, handlers found by a Scrutor scan, then wrapped
-services.Scan(scan => scan.FromAssemblyOf<Program>()
-    .AddClasses(c => c.AssignableTo(typeof(IHandler<,>)).Where(t => !t.IsGenericTypeDefinition), // not the decorators
-        publicOnly: false)                                                                    // slices are internal
+// Good (illustrative): Program composition, public slice handlers found in <App>.Features, then wrapped
+services.Scan(scan => scan.FromAssemblyOf<CreateGoal>()
+    .AddClasses(c => c.AssignableTo(typeof(IHandler<,>)).Where(t => !t.IsGenericTypeDefinition)) // not the decorators
     .AsImplementedInterfaces().WithScopedLifetime());
 services.Decorate(typeof(IHandler<,>), typeof(ValidationDecorator<,>));  // FluentValidation, before the handler
 services.Decorate(typeof(IHandler<,>), typeof(LoggingDecorator<,>));     // sees validation failures too
 services.Decorate(typeof(IHandler<,>), typeof(TelemetryDecorator<,>));   // outermost (house-otel)
-services.AddValidatorsFromAssemblyContaining<Program>(includeInternalTypes: true);
+services.AddValidatorsFromAssemblyContaining<CreateGoal>();
 services.AddOpenApi(o =>
 {
     o.MapVogenTypesInOpenApiMarkers();  // generated from [OpenApiMarker<GoalId>] on `partial class OpenApiMarkers`
@@ -104,8 +103,8 @@ services.AddOpenApi(o =>
 
 ## Time and background work
 
-- **Inject `TimeProvider`, and test with `FakeTimeProvider`.** Acme grew two
-  dozen copies of one hand-rolled clock stub (measured 2026-09-24).
+- **Inject `TimeProvider`, and test with `FakeTimeProvider`.** Services without
+  a shared clock quickly grow dozens of copies of hand-rolled clock stubs.
 - **Background work is a hosted loop**: a `BackgroundService` whose
   `PeriodicTimer` is built from the injected clock
   (`new PeriodicTimer(interval, clock)`), calling a decorated handler in a new

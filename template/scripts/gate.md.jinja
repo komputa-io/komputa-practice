@@ -85,9 +85,6 @@ Change them in the project template (komputa-practice).
   `.deslop-decisions`: `<cluster id> keep <shape|boundary|issue:REF> <why>`. The reasons are at the
   top of `scripts/deslop-decisions.sh`. A cluster that a later edit changes gets a new id and needs
   a new decision.
-- A second model (`scripts/deslop-review.sh`) reads each `shape` or `boundary` keep with both
-  copies, and fails the check when it says the copies should be shared. Fix the copy, or keep it as
-  `issue:REF` with an issue that tracks the work. It needs the secret `DESLOP_REVIEW_KEY`.
 
 ## The nightly secret scan
 

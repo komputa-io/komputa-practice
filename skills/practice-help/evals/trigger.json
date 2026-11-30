@@ -1,0 +1,16 @@
+[
+  {"query": "which tier and playbook should I use for adding Stripe billing webhooks to this service?", "should_trigger": true},
+  {"query": "what is the process for refactoring a 4,000-line module under the Komputa practice?", "should_trigger": true},
+  {"query": "which bundled skills should I use to start a new TypeScript web app from scratch?", "should_trigger": true},
+  {"query": "where do I start on this existing legacy repo so it follows the practice?", "should_trigger": true},
+  {"query": "how should I run an overnight multi-PR build in Antigravity with the Operator Inbox?", "should_trigger": true},
+  {"query": "is fixing this broken CSV date parser Tier 1 or Tier 2, and do I need an independent verifier?", "should_trigger": true},
+  {"query": "how do I approach a UI layout redesign under the practice without making edits yet?", "should_trigger": true},
+  {"query": "feed these recurring PR review findings back into the house skills and template guards", "should_trigger": false},
+  {"query": "start an hc worker in a Herdr pane to implement milestone 2", "should_trigger": false},
+  {"query": "where should the discount calculation live, in the handler or a shared domain core?", "should_trigger": false},
+  {"query": "add a Kubernetes deploy job with Helm 4 rollback and pinned Trivy scans to CI", "should_trigger": false},
+  {"query": "add /alive and /health checks and a use-case duration histogram to this worker", "should_trigger": false},
+  {"query": "fix the shellcheck and shfmt errors in scripts/release.sh", "should_trigger": false},
+  {"query": "implement the invoice CSV exporter in Python and run pytest now", "should_trigger": false}
+]

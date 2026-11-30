@@ -1,24 +1,34 @@
-# The boundary
+# The boundary, failures, retries and timeouts
 
 Data that crosses into the program is `unknown` until it is parsed into a named
 domain type. Inside, trust the types.
 
 ```ts
 // Good (illustrative): failure is decided on the status, and the API module returns a Result
+export type Result<T, E> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: E };
+
+export type ApiError =
+  | { readonly kind: "invalid"; readonly fields: Readonly<Record<string, readonly string[]>> }
+  | { readonly kind: "auth" | "not-found" | "permanent"; readonly status: number }
+  | { readonly kind: "transient"; readonly status: number; readonly retryAfterSeconds: number | undefined };
+
 const { data, error, response } = await api.GET("/goals/{id}", { params: { path: { id } }, signal });
 if (!response.ok || data === undefined) return { ok: false, error: toApiError(response, error) };
 return { ok: true, value: data };
-// Bad (acme, lib/api.ts): the error body is discarded and the cast trusts anything
+
+// Bad (ExampleApp, lib/api.ts): the error body is discarded and the cast trusts anything
 if (!response.ok) throw new Error(`API request failed: ${response.status} ${response.statusText}`);
 return (await response.json()) as T;
 ```
 
 ## Our own API
 
-- **Generate our API's types with `openapi-typescript`, and run the generator
-  with `--check` in the gate.** A spec change the client has not picked up then
-  fails the build. Leave `--immutable` off: openapi-fetch's response types turn a
-  readonly array's methods into `{}`.
+- **Generate our API's types with `openapi-typescript`, and check for spec
+  drift in `scripts/gate.local.sh`** (for example, regenerating to a temp file
+  and diffing against the committed schema). Leave `--immutable` off:
+  openapi-fetch's response types turn a readonly array's methods into `{}`.
 - **Call our API through one `openapi-fetch` client.** It returns
   `{ data, error }` typed from the spec and does not throw on a 4xx.
 - **Trust our API's generated types, with no runtime schema, only when the
@@ -52,3 +62,30 @@ return (await response.json()) as T;
 - **Where later code needs a map's literal types, write
   `as const satisfies Readonly<Record<Union, X>>`.** The map stays exhaustive and
   keeps its literals.
+
+## Failures, retries and timeouts
+
+- **Turn every failed response into one `ApiError` in the API module, classified
+  there once**: 401 and 403 are `auth`, 404 is `not-found`, 408, 429 and 5xx are
+  `transient`, ProblemDetails field errors are `invalid`, anything else is
+  `permanent`. Scattering raw `fetch` error handling across pages forces every
+  caller to re-parse the same failures.
+- **Decide failure on `response.ok`, never on `error`.** openapi-fetch returns
+  `error` as `undefined` or `""` when a failure has no body, and
+  openapi-react-query's hooks, which test `if (error)`, resolve a bodyless 401 as
+  success with `null`. Use those hooks only behind a middleware that gives every
+  failure a body.
+- **Inside a `queryFn` or `mutationFn`, throw an `Error` whose `cause` is the
+  `ApiError`.** TanStack Query's error state is how the component receives it.
+  This is the one place a failure throws, and `only-throw-error` refuses a plain
+  object.
+- **The `QueryClient` retries only a `transient` failure, with a jittered
+  `retryDelay` that honours `retryAfterSeconds`.** Its default retries every
+  failed query three times, a 401 included, on a plain doubling.
+- **Join the caller's `signal` to a timeout on every request**:
+  `AbortSignal.any([signal, AbortSignal.timeout(ms)])`. `fetch` has no timeout
+  sized for the upstream.
+- **Rethrow an `AbortError`. Return a `TimeoutError` as `transient`.** The first
+  is the caller cancelling; the second is the upstream being slow.
+- **Catch an error from an event handler or an async callback into state.** An
+  error boundary only sees what throws during render.

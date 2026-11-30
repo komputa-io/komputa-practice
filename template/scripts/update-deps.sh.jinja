@@ -80,30 +80,62 @@ if [[ "$step" == all ]]; then
 fi
 
 forge="$here/forge/{{ forge }}.sh"
-# only_dependency_files [REV]: print each file REV (HEAD) changed that is not a
-# dependency file. A lock file or manifest is one; so is the Deslop pin; so is any
-# file whose diff moves only sha256: image digests. Nothing printed means the PR
-# may merge itself.
+# only_dependency_files [BASE] [REV]: print each file changed between BASE and REV
+# (default HEAD^..HEAD) that is not safe to auto-merge. Only lock files, the
+# sigstore-verified Trivy pin, and digest-only image moves outside CI workflows may
+# merge themselves. Executable manifests (package.json, pyproject.toml,
+# Directory.Packages.props, Cargo.toml, dotnet-tools.json) and unsigned pins
+# (deslop.pin) always wait for a person.
 only_dependency_files() {
-  local f rev=${1:-HEAD}
+  local f base rev
+  if (($# == 2)); then
+    base=$1 rev=$2
+  elif (($# == 1)); then
+    base="$1^" rev=$1
+  else
+    base="HEAD^" rev="HEAD"
+  fi
   while IFS= read -r f; do
     case "${f##*/}" in
-      uv.lock | pyproject.toml | package.json | package-lock.json | Directory.Packages.props | Cargo.toml | Cargo.lock | deslop.pin | trivy.pin) continue ;;
-      dotnet-tools.json) [[ "$f" == */.config/dotnet-tools.json || "$f" == .config/dotnet-tools.json ]] && continue ;;
+      uv.lock | package-lock.json | packages.lock.json | Cargo.lock | trivy.pin) continue ;;
+    esac
+    # Never auto-merge workflow or CI spec edits, even if digest-only.
+    case "$f" in
+      .github/workflows/* | .onedev-buildspec.yml)
+        printf '%s\n' "$f"
+        continue
+        ;;
     esac
     # shellcheck disable=SC2310 # the status is the answer.
-    ! digest_only "$f" "$rev" || continue
+    ! digest_only "$f" "$base" "$rev" || continue
     printf '%s\n' "$f"
-  done < <(git diff-tree --no-commit-id --name-only -r --no-renames "$rev")
+  done < <(git diff --name-only --no-renames "$base" "$rev")
 }
-# digest_only FILE REV: true when REV changed FILE only by sha256: digests.
+# digest_only FILE BASE REV: true when BASE..REV changed FILE only by sha256: digests.
 digest_only() {
   local mask='s/sha256:[0-9a-f]{64}/sha256:D/g' old new diff
   # The file header ends at the +++ line; every line after it is a hunk header or a change.
-  diff=$(git diff -U0 "$2^" "$2" -- "$1" | sed '1,/^+++/d')
+  diff=$(git diff -U0 "$2" "$3" -- "$1" | sed '1,/^+++/d')
   old=$(sed -n '/^-/{s/^-//;p}' <<<"$diff" | sed -E "$mask")
   new=$(sed -n '/^+/{s/^+//;p}' <<<"$diff" | sed -E "$mask")
   [[ -n "$old" && "$old" == "$new" ]]
+}
+# check_publish_paths BASE REV: refuse to push any change under CI workflows or
+# executable scripts (other than pin files), so an untrusted refresh job can never
+# smuggle a workflow or script change onto chore/deps-weekly.
+check_publish_paths() {
+  local f bad=""
+  while IFS= read -r f; do
+    case "$f" in
+      .github/workflows/* | .githooks/* | scripts/forge/*) bad+="$f " ;;
+      scripts/*.sh | scripts/*.jq | scripts/*.py) bad+="$f " ;;
+      .onedev-buildspec.yml)
+        # shellcheck disable=SC2310 # digest-only image bumps are allowed on OneDev specs.
+        digest_only "$f" "$1" "$2" || bad+="$f "
+        ;;
+    esac
+  done < <(git diff --name-only --no-renames "$1" "$2")
+  [[ -z "$bad" ]] || die "refusing to push unexpected changes from refresh: ${bad% }"
 }
 
 {%- if forge == 'onedev' %}
@@ -136,7 +168,7 @@ if [[ "$step" == merge ]]; then
     fi
     exit 0
   fi
-  blockers=$(only_dependency_files "$tip")
+  blockers=$(only_dependency_files "$preview^1" "$preview")
   [[ -z "$blockers" ]] || {
     printf 'update-deps: #%s changes files that are not dependency files; a person merges it\n' "$number"
     exit 0
@@ -449,7 +481,8 @@ git fetch -q origin "$branch" 2>/dev/null || true
 git switch -q -C "$branch"
 git add -A
 git commit -qm "chore(deps): refresh dependencies within their ranges"
-blockers=$(only_dependency_files)
+check_publish_paths HEAD^ HEAD
+blockers=$(only_dependency_files HEAD^ HEAD)
 # The branch is the CI's own: each run replaces the last one's content.
 git push -q --force-with-lease -u origin "$branch"
 title='chore(deps): refresh dependencies within their ranges'

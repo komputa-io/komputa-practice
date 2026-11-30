@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs the pinned cargo-deny release binary into $CARGO_HOME/bin, checked
-# against its sha256. Safe to re-run: it does nothing when that version is there.
+# Installs the pinned cargo-deny release binary (from scripts/cargo-deny.pin) into
+# $CARGO_HOME/bin, verified against its sha256. Safe to re-run.
 #   scripts/install-cargo-deny.sh
 # Managed by project-standards: change the template, not this copy.
 set -Eeuo pipefail
@@ -11,8 +11,19 @@ die() {
   exit 1
 }
 
-version=0.20.2
-sha256=9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f
+pin="$(dirname "${BASH_SOURCE[0]}")/cargo-deny.pin"
+[[ -f "$pin" ]] || die "no pin file at $pin"
+version='' sha256=''
+while IFS='=' read -r k v; do
+  [[ -z "$k" || "$k" == \#* ]] && continue
+  case "$k" in
+    version) version=$v ;;
+    sha256) sha256=$v ;;
+    *) ;;
+  esac
+done <"$pin"
+[[ -n "$version" && "$sha256" =~ ^[0-9a-f]{64}$ ]] || die "bad pin file $pin"
+
 name="cargo-deny-$version-x86_64-unknown-linux-musl"
 bin="${CARGO_HOME:-$HOME/.cargo}/bin"
 

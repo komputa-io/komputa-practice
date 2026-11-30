@@ -5,7 +5,6 @@
 #   first name with a line wins. The harness defaults to $KOMPUTA_HARNESS, else claude.
 # A terminal started with `--label model=<value>` (a move-up) uses that value, not the sheet; `--label role=<name>` tries
 # that line first.
-# Rules match app/server/src/fleet/analysis/runner.ts (modelOf), plus `default effort:`.
 # The sheet is $PSTACK_MODELS, else ~/.claude/pstack-models.md. A repo sheet, .claude/models.md at the top of the git
 # checkout, goes first: its line for a role wins over the sheet's.
 # The value `local` runs the role on the local model in $LOCAL_MODEL_SETTINGS, else ~/.config/herdr-core/local-model.json:
@@ -13,15 +12,13 @@
 # LOCAL_MODEL_HEALTH_URL answers `"loaded":true` and no other live terminal has the label backend=local; then a template worker labels
 # its own terminal backend=local. Else it says why on stderr and uses the sheet's line for the role.
 # Output for claude: `--model <m>` and, when there is an effort, `--effort <e>`.
-# Output for pi: `--model <id>` and `--thinking <e>`. The role lines come from the same sheet; a model alias becomes a
-# Pi model ID through the first `pi models: <alias>=<id>, ...` line that maps it, in the repo sheet, then Pi's own
-# sheet ($PI_CODING_AGENT_DIR, else ~/.pi/agent, /pstack-models.md, which the pstack Pi extension reads), then the
-# sheet; an alias with no mapping passes as it is, for Pi to resolve. The value `local` runs on claude only.
+# Output for pi: `--model <id>` and `--thinking <e>`.
 # With no sheet, no such line or an unreadable value it prints nothing, says so on stderr, and the agent runs on its
 # own default.
 # Exit 0: always, so a template still starts. 2: wrong arguments.
 set -Eeuo pipefail
 shopt -s inherit_errexit
+trap 'printf "%s: line %d: %s exited %d\n" "${0##*/}" "$LINENO" "$BASH_COMMAND" "$?" >&2' ERR
 
 harness=${KOMPUTA_HARNESS:-claude}
 if [[ ${1-} == --harness ]]; then
@@ -125,25 +122,22 @@ local_args() {
     return 1
   }
   if [[ -n ${HC_TERMINAL_ID:-} ]] && command -v hc >/dev/null; then
-    # shortcut: two workers that start in the same second can both pass; the second then queues at the server
+    # Only count live terminals so exited local-model terminals never deadlock new workers.
     others=$(hc ls --json --label backend=local 2>/dev/null \
-      | jq --arg me "$HC_TERMINAL_ID" '[.terminals[] | select(.address != $me)] | length' 2>/dev/null) || others=0
+      | jq --arg me "$HC_TERMINAL_ID" '[.terminals[] | select((.state // "live") == "live" and .address != $me)] | length' 2>/dev/null) || others=0
     ((${others:-0} == 0)) || {
       printf 'role-args: local model not used: another live terminal has backend=local; using the sheet\n' >&2
       return 1
     }
-    # Only a worker holds the lock: a lead or a check run by hand would hold it for as long as its pane lives.
     [[ -z ${template:-} ]] || hc label "$HC_TERMINAL_ID" backend=local >/dev/null 2>&1 || true
   fi
   printf -- '--model %s --settings %s\n' "$model" "$cfg"
 }
 
-# Labels on this terminal, set by `hc run --label`: `model=<value>` is a move-up and wins over the sheet; `role=<name>`
-# names a line to try before the template's own (`role=verifier` on the reviewer template).
 if [[ -n ${HC_TERMINAL_ID:-} ]] && ! command -v jq >/dev/null; then
   printf 'role-args: jq is not on PATH, so the labels model= and role= cannot be read; using the sheet\n' >&2
 elif [[ -n ${HC_TERMINAL_ID:-} ]] && command -v hc >/dev/null; then
-  labels=$(hc get "$HC_TERMINAL_ID" 2>/dev/null | jq -r '"\(.labels.model // "")|\(.labels.role // "")|\(.template // "")"' 2>/dev/null || true)
+  labels=$(hc get "$HC_TERMINAL_ID" --json 2>/dev/null | jq -r '"\(.labels.model // "")|\(.labels.role // "")|\(.template // "")"' 2>/dev/null || true)
   IFS='|' read -r label_model label_role template <<<"$labels"
   if [[ ${label_model:-} == local ]]; then
     # shellcheck disable=SC2310 # local_args only prints; a failure is the answer, not an error
@@ -161,7 +155,7 @@ fi
   exit 0
 }
 
-default=$(sed -n 's/^default effort:[[:space:]]*//p' "$sheet" | head -n 1 | sed 's/[[:space:]]*$//')
+default=$(sed -n '/^default effort:[[:space:]]*/{s/^default effort:[[:space:]]*//; s/[[:space:]]*$//; p; q;}' "$sheet")
 for role in "$@"; do
   # shellcheck disable=SC2310 # line_of fails when a sheet has no line; then the next sheet is tried
   value=$(line_of "$repo_sheet" "$role") || value=$(line_of "$sheet" "$role") || continue

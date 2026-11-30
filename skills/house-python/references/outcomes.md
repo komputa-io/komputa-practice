@@ -13,7 +13,7 @@ class Rejected:
 
 PublishOutcome = Published | Rejected
 
-# Bad (store-uploader, publishing/base.py): a flag lets impossible states exist
+# Bad (ExampleApp, publishing/base.py): a flag lets impossible states exist
 @dataclass(frozen=True)
 class PublishResult:
     success: bool
@@ -22,17 +22,19 @@ class PublishResult:
 
 ## Outcomes
 
-- **An expected failure is a case in an outcome union, taken apart with
-  `match`**, for every caller: a route, a CLI command, a job or a consumer. A
-  lookup that can miss returns a `not_found` case, never `None`. pyright's `reportMatchNotExhaustive` then fails every `match` that
-  a new case skips.
+- **At use-case handler boundaries, an expected failure is a case in an outcome
+  union, taken apart with `match`**, for every caller: a route, a CLI command, a
+  job or a consumer. A handler lookup that can miss returns a `not_found` case,
+  never `None` (private helpers and optional data fields may still use
+  `X | None`). pyright's `reportMatchNotExhaustive` then fails every `match`
+  that a new case skips.
 - **Every failure case has a `kind: FailureKind`**, a `StrEnum` with the
   caller's mistakes (`invalid`, `not_found`, `conflict`, `unauthorized`) and our
   failures (`transient`, `auth_expired`, `permanent`). The retry owner reads it
   to decide whether to retry. The telemetry decorator marks the span an error
   only for ours.
 - **A library raises its errors from one exception hierarchy with a category
-  enum** (`hevy-core`, `errors.py`), set where the response is classified. A
+  enum** (`orders-core`, `errors.py`), set where the response is classified. A
   caller branches on the category, never on message text.
 
 ## Exceptions

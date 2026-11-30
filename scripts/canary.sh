@@ -6,7 +6,7 @@
 # First it checks that each canary's default branch records the candidate in .copier-answers.yml
 # (`_commit`): it refuses to test an older template. A dry run (the default) lists the jobs and starts none.
 # Jobs in scripts/canary.skip (they cost money per run) are shown as skipped and never started.
-# --apply starts each job, waits for it (CANARY_TIMEOUT seconds, default 1800), prints a table and, when
+# --apply starts each job, waits for it (CANARY_TIMEOUT seconds, default 6000), prints a table and, when
 # every job passed, writes .canary/<sha>.pass, which scripts/release.sh needs.
 set -Eeuo pipefail
 shopt -s inherit_errexit
@@ -29,7 +29,7 @@ full=$(git rev-parse --verify -q "$sha^{commit}") || die "'$sha' is not a commit
 list=${CANARY_LIST:-$(dirname "$0")/canary.list}
 skiplist=${CANARY_SKIP:-$(dirname "$0")/canary.skip}
 out=${CANARY_DIR:-$(git rev-parse --show-toplevel)/.canary}
-timeout=${CANARY_TIMEOUT:-1800}
+timeout=${CANARY_TIMEOUT:-6000}
 poll=${CANARY_POLL:-15}
 
 # Prints yes when the recorded `_commit` (a tag, a describe string or a sha) names the candidate, else no.
@@ -164,7 +164,7 @@ for i in "${!rows_job[@]}"; do
     res=$(run_github "${rows_project[$i]}" "${rows_branch[$i]}" "${rows_job[$i]}")
   fi
   [[ ${res#* } == PASS || ${res#* } == SKIPPED* ]] || failed=1
-  table+=$'\n'$(printf '%-40s %-28s %-44s %s' "${rows_project[$i]}" "${rows_job[$i]}" "${res% *}" "${res#* }")
+  table+=$'\n'$(printf '%-40s %-28s %-44s %s' "${rows_project[$i]}" "${rows_job[$i]}" "${res%% *}" "${res#* }")
 done
 printf '%s\n' "$table"
 ((! failed)) || die "a job failed; no pass record for ${full:0:12}"

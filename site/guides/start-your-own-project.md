@@ -1,25 +1,25 @@
 ---
 title: Start your own project
-description: Make a new repo from the project template, put it on your forge, and tell the agent your idea. For someone with an idea and no repo yet.
+description: Make a new repo from the project template, put it on your forge, and shape and build your idea with Antigravity, Pi, or Claude Code.
 sidebar:
   order: 0
 ---
 
-Use this guide when you have an idea and no repo. You make an empty project from the template, put it on your forge, and start your agent in it. The agent then runs the [new app playbook](/guides/playbooks/new-app).
+Use this guide when you have an idea and no repo yet. You create an empty project from the template, push it to your forge, and start your agent in it. The agent then follows the [new app playbook](/guides/playbooks/new-app).
 
 If you already have a repo, read [Bring the practice to an existing codebase](/guides/existing-codebase) instead.
 
 ## Before you start
 
-- The practice is installed for your agent: [Set up Pi](/start/set-up-pi) or [Set up Claude Code](/start/set-up-claude-code).
-- You have `git` and [`uv`](https://docs.astral.sh/uv/). `uv` runs [Copier](/reference/terms#c), the tool that makes a repo from the template. Install them with `sudo apt install git` and `curl -LsSf https://astral.sh/uv/install.sh | sh` (Linux), or `brew install git uv` (macOS).
-- You have an account on a [forge](/reference/terms#f) (the service that hosts your repos: GitHub or OneDev) and its command-line tool signed in: `gh` for GitHub, `odev` for OneDev.
+- The practice is installed for your agent: [Set up your agent](/start/set-up) (Antigravity, Pi, or Claude Code).
+- You have `git` and [`uv`](https://docs.astral.sh/uv/). `uv` runs [Copier](/reference/terms#c), the tool that creates a repo from the template. Install them with `sudo apt install git` and `curl -LsSf https://astral.sh/uv/install.sh | sh` (Linux), or `brew install git uv` (macOS).
+- You have an account on a [forge](/reference/terms#f) (GitHub or OneDev) with its command-line tool signed in: `gh` for GitHub or `odev` for OneDev.
 
-You do not need to do the [Quickstart](/start/quickstart) first. It teaches the same ideas on a sample repo, and you can do it later.
+You do not need to finish the [Quickstart](/start/quickstart) first, though it is a fast way to test the guards on a sample repo.
 
 ## Steps
 
-1. **Make your environment file.** It holds the answers that are the same for every repo you make, so Copier asks about them once. Copy the example to a place outside any repo, and fill it in:
+1. **Make your environment file.** It holds the answers shared by every repo you create, so Copier asks about them once. Copy the example outside any repo and fill it in:
 
    ```sh
    cp ~/Code/komputa-practice/instances/example.yml ~/komputa-env.yml
@@ -27,31 +27,31 @@ You do not need to do the [Quickstart](/start/quickstart) first. It teaches the 
 
    | Key | What to put |
    |---|---|
-   | `vault_command` | The command you would use to read a secret, for example your password manager's command-line tool. The gate and CI only name it in their messages: the template never runs it. With no such tool, any short word works, for example `pass`. The practice never stores a secret in a file. |
-   | `forge` | `github` or `onedev`. It decides which CI file the repo gets. |
-   | `pstack_plugin` | Leave it empty for no pstack. To build with pstack, give the id of your Claude Code install, usually `pstack@pstack-claude` (the [tip splitter tutorial](/guides/tutorial-tip-splitter#stage-1-make-the-project) does this). |
+   | `vault_command` | The command you use to read a secret (for example your password manager's CLI). The gate and CI only name it in messages; the template never runs it. With no password manager, any short word works, such as `pass`. |
+   | `forge` | `github` or `onedev`. Decides which CI pipeline the repo receives. |
+   | `pstack_plugin` | Leave empty by default. Only set this if you explicitly want optional `pstack` workflows for Tier 2 and Tier 3 pull requests. |
 
-2. **Make the project.** Copier makes the folder, starts a git repo in it and switches on the git hooks:
+2. **Make the project.** Copier creates the folder, initializes git, enables `.githooks`, seeds `AGENTS.md` (with `CLAUDE.md` importing `@AGENTS.md`), and installs the quality gate:
 
    ```sh
    uvx --exclude-newer "7 days" copier copy --trust --data-file ~/komputa-env.yml \
      https://github.com/komputa-io/komputa-practice.git ~/Code/my-tool
    ```
 
-   `--trust` lets Copier run the template's setup commands: `git init` if the folder is not a repo, set `core.hooksPath` to `.githooks`, add a pointer to `scripts/gate.md` to `CLAUDE.md`, make a detect-secrets baseline, and, for Python, run `uv lock`. Read them under `_tasks` in `copier.yml`.
+   `--trust` lets Copier run the setup commands in `copier.yml` (`_tasks`): `git init` if needed, set `core.hooksPath` to `.githooks`, ensure `AGENTS.md` points to `scripts/gate.md`, create `.secrets.baseline`, and install starter lock files for new Python or TypeScript projects.
 
-3. **Answer the questions.** Each one with no default is a decision that the architecture rules read. For a small web tool that only you use:
+3. **Answer the questions.** Every question without a default is an architectural decision that the house rules read. For a small personal web tool:
 
    | Question | Answer |
    |---|---|
    | `kind` | `app` |
-   | `tenants_now`, `tenants_later` | `one`, unless other people will each keep separate data (a [tenant](/reference/terms#t) is one separate set of data) |
+   | `tenants_now`, `tenants_later` | `one`, unless other people or organisations keep separate data (a [tenant](/reference/terms#t) is one isolated set of data) |
    | `users_now`, `users_later` | `one`, unless other people will sign in |
-   | `languages` | `typescript`. Say yes to the Next.js question for a React front end. |
+   | `languages` | `typescript` (answer yes to Next.js for a React front end), `python`, `dotnet`, or `rust` |
 
-   The agent does not guess these. When your answer changes later, the data model changes with it. [Template questions](/reference/template-questions) lists every question.
+   The agent does not guess these answers, and changing them later updates the expected data model. See [Template questions](/reference/template-questions) for the full list.
 
-4. **Make the first commit.** The commit hook runs the fast gate, so a pass here shows that the gate works. A new TypeScript project gets a `package.json` and its packages from the template, so the hook passes. If your template is older than that change, the hook fails until you install the packages by hand: the [tutorial](/guides/tutorial-habit-tracker#stage-2-install-the-packages-then-commit) has the commands.
+4. **Make the first commit.** The pre-commit hook runs `scripts/gate.sh --fast`, proving the gate works before any feature code lands:
 
    ```sh
    cd ~/Code/my-tool
@@ -65,34 +65,44 @@ You do not need to do the [Quickstart](/start/quickstart) first. It teaches the 
    gh repo create my-tool --private --source . --push
    ```
 
-   On OneDev, make the project, add it as `origin` and push `main`: `odev project create my-tool --parent <group>`, then `git remote add origin <clone URL>` and `git push -u origin main`. [GitHub and OneDev commands](/guides/forge-commands) gives each task for both forges. CI and the pull request flow need the repo on the forge.
+   On OneDev:
 
-6. **Start your agent in the repo and say what you want.** Start `pi` or `claude` in `~/Code/my-tool`. Type your idea in plain words, and begin with the words "new app". For example:
-
-   ```text
-   New app: a small tool that tracks my reading list. Interview me first, then
-   plan it. Do not merge or deploy anything until I say.
+   ```sh
+   odev project create my-tool --parent <group>
+   git remote add origin <clone URL>
+   git push -u origin main
    ```
 
-   The words "new app" make the agent follow the [new app playbook](/guides/playbooks/new-app). On Pi the prompt nudge shows a line that confirms the match. The agent interviews you in its own words. To get the brief, type `/skill:app-brief` (in Claude Code `/app-brief`), and name Open Design in your prompt when you want the screens made there. The [tutorial](/guides/tutorial-habit-tracker) shows a full run.
+   See [GitHub and OneDev commands](/guides/forge-commands) for every forge operation side by side.
+
+6. **Start your agent in the repo and state your idea.** Open the folder in **Antigravity** (or start `pi` or `claude` in `~/Code/my-tool`). Begin with "New app" so the [new app playbook](/guides/playbooks/new-app) triggers:
+
+   ```text
+   New app: a small tool that tracks my reading list. Pressure-test the idea with me
+   first, write a one-page brief in docs/brief.md, then plan it. Do not merge or
+   deploy anything until I say.
+   ```
+
+   - **In Antigravity (recommended):** Run the shaping gate before touching code: `/grill-me` to challenge scope and edge cases interactively → a **1-page Brief/Plan Artifact** (`RequestFeedback: true`) naming goal, non-goals, risk tier, PR slices, and acceptance checks → optional **Google Stitch (`stitch` MCP)** to explore visual direction and export `DESIGN.md` → autonomous build (`/goal` for multi-PR/overnight runs) → fresh independent **`Verifier` subagent** (`invoke_subagent` with `Workspace: "share"`).
+   - **In Pi or Claude Code:** The playbook prompt nudge confirms the `new-app` match and guides the same brief, architecture, and verification steps.
+   - **Lean global skills:** Keep your global skill set minimal; link specialized repo skills (such as isometric diagram kits or media tools) only into the repository's `.agents/skills/` folder where they are needed, or read them on demand.
 
 ## What happens next
 
-The agent runs the playbook, role by role:
+The agent follows the playbook step by step:
 
-1. It asks questions until the idea is clear, and writes a one-page brief. You answer.
-2. It sketches three screens in a design tool, by an interview and not from a drawing that you bring. You look at them. [Design by interview](/guides/design-by-interview) says how to answer.
-3. It chooses the structure and, with the language you set, the stack. It tells you what it chose and why.
-4. It writes a short plan with the number of pull requests and the size. You say go, or you cut the scope.
-5. It builds one pull request at a time. A second agent runs the checks on each one.
+1. **Shaping gate (no coding unbaked ideas):** It challenges ambiguous scope via `/grill-me` and writes a 1-page Brief/Plan Artifact (`RequestFeedback: true`, or `docs/brief.md`) naming goal, non-goals, data/tenant profile, risk tier, PR slices, and concrete acceptance checks — waiting for your explicit go-ahead before editing code.
+2. **Optional UI direction:** For user-facing apps, Google Stitch (`stitch` MCP) or a lightweight HTML prototype locks `DESIGN.md` and key screens before component code is written.
+3. **Architecture:** Using `house-architecture`, it settles the data model, module boundaries, and public contract.
+4. **Autonomous build and independent verification:** It builds one pull request at a time inside Terminal Sandbox, guards, and `scripts/gate.sh` using the matching language skill (`house-python`, `house-typescript`, `house-dotnet`, `house-shell`). For Tier 2 and Tier 3 changes, an independent verifier runs every acceptance check live against the built artifact and audits the diff.
 
-Read [Run large work as a program](/guides/large-work) for the full walkthrough.
+Read [Run large work as a program](/guides/large-work) for the full multi-PR walkthrough, or follow the worked example in [Tutorial: build a habit tracker](/guides/tutorial-habit-tracker).
 
 ## Merge and deploy: you set the limit
 
-By default the agent merges a pull request when every check passed on it, and it deploys through the repo's own deploy path. A new repo has no deploy path until the delivery step of the playbook sets one up, so nothing goes live by surprise.
+By default, an agent may merge a pull request once every required CI check passes on the head commit and the verifier reports PASS (for Tier 2/3), and deploy via the repo's own deploy path. A new repo has no deploy path until you add one, so nothing deploys by surprise.
 
-Say this in the session to stop either one:
+Override this for a single session by saying:
 
 ```text
 Do not merge. Open the pull request and stop.
@@ -102,10 +112,16 @@ Do not merge. Open the pull request and stop.
 Merge, but do not deploy.
 ```
 
-The statement holds for the session. Say it again in a new session, or make it permanent: put one line in the repo's `CLAUDE.md` (Claude Code) or `AGENTS.md` (Pi):
+To make the limit permanent for the repo, add one line to the repo's `AGENTS.md` (which `CLAUDE.md` imports via `@AGENTS.md`):
 
 ```text
 Do not merge or deploy without my say.
 ```
 
-The rules let a repo's own file forbid a merge, so the agent obeys the line in every session.
+The working rules honour repo-level restrictions in every session across Antigravity, Pi, and Claude Code.
+
+## Next steps
+
+- [Build a change](/guides/build-a-change): how a single pull request moves from prompt to merge.
+- [Run large work as a program](/guides/large-work): driving a multi-PR plan cleanly.
+- [Tutorial: build a habit tracker](/guides/tutorial-habit-tracker): a complete recorded run from empty folder to merged app.

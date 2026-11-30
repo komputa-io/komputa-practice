@@ -1,6 +1,6 @@
 ---
 name: house-typescript
-description: "The house rules for TypeScript, React and Next.js. Use for any TypeScript or JavaScript task in our repos: writing, changing or reviewing .ts or .tsx code, React components, Next.js pages, Server Actions or route handlers, data fetching with TanStack Query, calling our API, vitest or Playwright tests, or package.json, tsconfig and ESLint changes such as adding or bumping a dependency. Covers openapi-fetch and zod at the boundary, one Result and ApiError, branded values, React 19, MSW, the 7-day release age and install-script approval. Not for language-neutral design questions."
+description: "House TypeScript, React 19, and Next.js rules for .ts/.tsx, API boundaries, TanStack Query, vitest/Playwright, ESLint, tsconfig, and package.json. Covers openapi-fetch + zod, Result/ApiError, branded types, MSW, and 7-day package cooldown. Not for language-neutral design."
 metadata:
   author: "Komputa"
   version: "0.1"
@@ -23,8 +23,8 @@ left side, write the right side:
 | `fetch` then `(await res.json()) as T` | The generated `openapi-fetch` client, or zod for outside data ([boundary.md](references/boundary.md)). |
 | A runtime schema for our own API shipped with the client | Generated types only. A separately deployed API is parsed with zod. |
 | `if (error)` after an openapi-fetch call | Decide failure on `response.ok`. |
-| `throw new Error(...)` for an expected failure, in any module | Return a `Result` with a kind ([failures.md](references/failures.md)). Our API's failures are one `ApiError`. |
-| `undefined` or `null` for a lookup that can miss | A `Result` with a `not-found` kind. |
+| `throw new Error(...)` for an expected failure at a boundary | Return a `Result` with a kind ([boundary.md](references/boundary.md)). Our API's failures are one `ApiError`. |
+| `undefined` or `null` returned from a use-case or API lookup that can miss | A `Result` with a `not-found` kind. (Internal helpers and optional fields may still use `undefined`/`null`.) |
 | zod 3 (`z.string().email()`, `message`) | zod 4 (`z.email()`, `error`). |
 | zod `.brand<>()` | One `readonly __brand` shape, produced by a parse function or zod `.transform()`. |
 | `fetch` in `useEffect` | TanStack Query in a Client Component. |
@@ -32,7 +32,7 @@ left side, write the right side:
 | React Context for server data | TanStack Query. Context only for preferences such as theme or locale. |
 | `forwardRef`, `<Ctx.Provider>` | React 19: `ref` as a prop, `<Ctx value={…}>`. |
 | `useMemo` and `useCallback` everywhere | None with the React Compiler on, unless an effect needs a stable dependency. |
-| `vi.mock`, `vi.fn`, `vi.spyOn` | MSW at the HTTP level, or a hand fake. |
+| Whole-module `vi.mock(...)` | MSW at the HTTP level, or a hand fake (`vi.fn()` is fine for React callback props and lightweight spies; [tests.md](references/tests.md)). |
 | `interface`, `enum`, `namespace` | `type`, a union of string literals, a module. |
 | `@modelcontextprotocol/sdk` | `@modelcontextprotocol/server`. |
 | A new dependency at its latest release | One at least seven days old, with its install script approved ([tooling.md](references/tooling.md)). |
@@ -40,12 +40,12 @@ left side, write the right side:
 ## References
 
 - [boundary.md](references/boundary.md): our API, outside data, zod 4,
-  Server Actions, branded values.
-- [failures.md](references/failures.md): `Result`, `ApiError`, TanStack
-  retries, timeouts and aborts.
+  Server Actions, branded values, `Result`, `ApiError`, TanStack retries,
+  timeouts and aborts.
 - [react.md](references/react.md): React 19, Next.js, TanStack Query, state,
-  security headers.
-- [tests.md](references/tests.md): vitest, MSW, Playwright, contract suites.
+  `/alive` and `/health` route handlers, error boundaries, security headers.
+- [tests.md](references/tests.md): vitest, MSW, callback spies, Playwright,
+  contract suites.
 - [tooling.md](references/tooling.md): dependencies, tsconfig, ESLint, the
   gate, Node scripts.
 

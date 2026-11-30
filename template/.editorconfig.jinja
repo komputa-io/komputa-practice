@@ -20,13 +20,16 @@ binary_next_line = true
 {% if 'python' in languages %}
 [*.py]
 indent_size = 4
+{% endif %}{% if 'rust' in languages %}
+[*.rs]
+indent_size = 4
 {% endif %}{% if 'dotnet' in languages %}
 [*.{cs,csx}]
 indent_size = 4
 # Every change from the default, with its reason. Under latest-all no IDE rule fails the build until raised.
-dotnet_diagnostic.CA2007.severity = none        # ASP.NET Core has no SynchronizationContext; a library turns it back on
+{% if kind != 'library' %}dotnet_diagnostic.CA2007.severity = none        # ASP.NET Core / apps have no SynchronizationContext; libraries keep ConfigureAwait enabled
 dotnet_diagnostic.MA0004.severity = none        # Meziantou's ConfigureAwait rule, same reason
-dotnet_diagnostic.CA1812.severity = none        # DI-activated types look unused
+{% endif %}dotnet_diagnostic.CA1812.severity = none        # DI-activated types look unused
 dotnet_diagnostic.CA1062.severity = none        # nullable reference types cover it
 dotnet_diagnostic.MA0097.severity = none        # Vogen value objects implement IComparable without operators
 dotnet_diagnostic.MA0191.severity = warning     # on: stops null! and default!
@@ -39,7 +42,28 @@ csharp_style_var_for_built_in_types = true:warning
 csharp_style_var_when_type_is_apparent = true:warning
 csharp_style_prefer_primary_constructors = true:warning
 dotnet_style_prefer_collection_expression = when_types_loosely_match:warning
-dotnet_diagnostic.IDE1006.severity = warning    # naming rules: _camelCase private fields; PascalCase const and static readonly
+# Naming rules enforced by IDE1006: PascalCase constants and static readonly fields; _camelCase private fields.
+dotnet_diagnostic.IDE1006.severity = warning
+dotnet_naming_rule.constants_pascal.severity = warning
+dotnet_naming_rule.constants_pascal.symbols = constant_fields
+dotnet_naming_rule.constants_pascal.style = pascal_case
+dotnet_naming_symbols.constant_fields.applicable_kinds = field
+dotnet_naming_symbols.constant_fields.applicable_accessibilities = *
+dotnet_naming_symbols.constant_fields.required_modifiers = const
+dotnet_naming_rule.static_readonly_fields_pascal.severity = warning
+dotnet_naming_rule.static_readonly_fields_pascal.symbols = static_readonly_fields
+dotnet_naming_rule.static_readonly_fields_pascal.style = pascal_case
+dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields.applicable_accessibilities = *
+dotnet_naming_symbols.static_readonly_fields.required_modifiers = static, readonly
+dotnet_naming_rule.private_fields_underscore_camel.severity = warning
+dotnet_naming_rule.private_fields_underscore_camel.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore_camel.style = underscore_camel_case
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private, private_protected
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 
 [*.{csproj,props,targets,slnx}]
 indent_size = 2

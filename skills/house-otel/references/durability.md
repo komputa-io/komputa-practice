@@ -5,8 +5,8 @@
 - **Make every write safe to repeat**: an upsert on a natural key, or a guard
   that returns "already exists". Background work can then re-run from the top.
 - **Run at most one job in flight per (tenant, resource)**, and log a duplicate
-  trigger as a skip. Four concurrent Garmin loops raced each other in
-  production on 2026-04-25.
+  trigger as a skip. Without this guard, concurrent scheduled or event-driven
+  sync loops race each other in production.
 - **Change a stored or queued message's format in two releases, readers first.**
   Identify its type by an explicit discriminator, never a class name. A queued
   message outlives the deploy that wrote it.
@@ -41,8 +41,11 @@ Every step at levels 1 to 3 is idempotent.
   calls a decorated handler, idempotent steps, one run per resource, and a
   catch per tick so one bad tick cannot stop the host.
 - **No fire-and-forget tasks.**
-- **Put a sweep behind every event path, and resume orphaned work at startup.**
-  The sweep catches what the event path dropped.
+- **At durability level 2 and above, put a sweep behind every event path and
+  resume orphaned work at startup.** The sweep catches what an event path or
+  consumer dropped. Level 0 ephemeral/best-effort jobs (such as cache warm-ups)
+  do not need a sweep or startup resume; level 1 persisted job queues rely on
+  the queue's own retry and reclaim behaviour.
 - **Producer and consumer meet through a bounded queue** with an explicit
   full-mode, read by a hosted service.
 - **Parallelism only when throughput is measured, always with a maximum

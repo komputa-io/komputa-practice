@@ -1,6 +1,6 @@
 ---
 extends: [visual-parity]
-when: "Change a screen: A difference from an agreed board is a decision for the operator, and an unchecked screen drifts."
+when: "Change a screen: Unchecked screens drift from the design and break on mobile or alternate viewports."
 ---
 
 ### Change a screen, with the house steps
@@ -8,13 +8,10 @@ when: "Change a screen: A difference from an agreed board is a decision for the 
 Generated from `process/playbooks.toml` in komputa-practice. Do not edit it: change that file.
 
 - **Before** "Establish the baseline first"
-  Find the board for the screen. Any difference from it needs the operator's yes.
-
-- **Before** "Establish the baseline first"
-  For a new or reworked screen, review the design with several independent passes before you build. Skill: `design-review`.
+  Locate the target design, Google Stitch `DESIGN.md`, or baseline screenshot; any intentional deviation needs operator sign-off.
 
 - **After** "Migrate one component at a time."
-  Build the screen to the board with the house rules for the language. Skill: `house-typescript`.
+  Build the screen using the TypeScript/React house rules. Skill: `house-typescript`.
 
 - **After** "Verify each component against its baseline via image diff"
-  Run the app headless, take a full-page screenshot at 1440 px and list each difference from the board. Skill: `agent-browser`, `mobile-native`.
+  Render the live app headless (for example via `agent-browser`), inspect desktop (1440 px) and mobile (390 px) screenshots, and list any remaining differences.

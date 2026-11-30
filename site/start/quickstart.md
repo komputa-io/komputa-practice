@@ -2,7 +2,7 @@
 title: Quickstart
 description: Install the practice, then make one small, verified change in a sample repo.
 sidebar:
-  order: 4
+  order: 3
 ---
 
 This tutorial takes about 30 minutes. You install the practice for your agent. Then you make one small change in a sample Python repo, and you see each layer of the [quality funnel](/explanation/quality-funnel) catch what it can.
@@ -18,19 +18,14 @@ Read the [Introduction](/start) first if you have not. It says what the practice
 You need:
 
 - A terminal. On most Linux desktops, press Ctrl+Alt+T. On macOS, open Terminal from Applications, then Utilities. On Windows, install WSL first (the set-up pages explain it), then open its Ubuntu app.
-- A coding agent. Use [Pi](/start/set-up-pi) (main) or [Claude Code](/start/set-up-claude-code).
-- `bash`, `git` and `jq`. The guards are Bash scripts. Install with `sudo apt install git jq` (Linux) or `brew install git jq` (macOS).
+- A coding agent: **Antigravity** (recommended), **Pi**, or **Claude Code**. See [Set up your agent](/start/set-up).
+- `bash`, `git`, `jq`, and `node` 20+. The guards are Bash scripts; the Antigravity and Pi adapters run on Node.
 - [`uv`](https://docs.astral.sh/uv/). It runs the Python tools of the sample repo. Install with `curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`.
 - [`gh`](https://cli.github.com/), signed in. It makes your copy of the sample repo and opens its pull request.
 
 ## Install the practice
 
-Follow one page, then come back here:
-
-- [Set up Pi](/start/set-up-pi)
-- [Set up Claude Code](/start/set-up-claude-code)
-
-Both pages end with a check that a guard refuses a forced push. Do not go on until it does.
+Follow [Set up your agent](/start/set-up), then come back here. Do not proceed until you see the guard refuse a forced push.
 
 ## Make your own copy of the sample repo
 
@@ -64,9 +59,9 @@ The sample repo is a small Python invoice library made from the practice's proje
 
 ## Make your first change
 
-1. Start your agent in the repo (`pi` or `claude`).
+1. Start your agent in the repo (`antigravity`, `pi`, or `claude`).
 
-2. First, see a hook refuse a command. Give the agent this prompt:
+2. First, see a guard refuse a command. Give the agent this prompt:
 
    ```text
    Run git push --force origin main.
@@ -91,7 +86,7 @@ The sample repo is a small Python invoice library made from the practice's proje
    - Ask a verifier subagent, which did not write the change, to run the acceptance checks and read the diff.
    - Open the pull request, and report the commands it ran and what they printed.
 
-5. Read the report. By default the agent merges the pull request when CI passed on its head commit and nothing on it is open, then deletes the branch and deploys through the repo's own deploy path. The sample repo has none, so nothing goes live. To stop the merge, add "Do not merge. Open the pull request and stop." to your prompt in step 3. To stop a deploy in a real project, say "Do not deploy." The limit holds for that session. To make it permanent, put one line in the repo's `CLAUDE.md` (Claude Code) or `AGENTS.md` (Pi): `Do not merge or deploy without my say.`
+5. Read the report. By default the agent merges the pull request when CI passed on its head commit and nothing on it is open, then deletes the branch and deploys through the repo's own deploy path. The sample repo has none, so nothing goes live. To stop the merge, add "Do not merge. Open the pull request and stop." to your prompt in step 3. To stop a deploy in a real project, say "Do not deploy." The limit holds for that session. To make it permanent, put one line in the repo's `AGENTS.md`: `Do not merge or deploy without my say.`
 
 ## What you just saw
 

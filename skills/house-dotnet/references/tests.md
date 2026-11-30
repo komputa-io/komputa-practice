@@ -55,6 +55,9 @@ cross-language rules are in `house-architecture`.)
   in `Directory.Build.props`: `<Verify_GitHubSponsorAccount>`, plus
   `<Verify_SponsorshipStart>` when the sponsorship is newer than the package, or
   `<Verify_SponsorshipPrivateUntil>` when it is private. Verify fails the build
-  (SC021) until it is declared.
+  (`SC021`) until it is declared. In a client repo where Verify sponsorship is
+  not configured, either disable `SC021` in `Directory.Build.props` or
+  `.editorconfig` with a reason comment, or use plain `Assert.That` assertions
+  instead of adding Verify.
 - **Accept a snapshot only after reading its diff.** Accepting every received
   file deletes an assertion.

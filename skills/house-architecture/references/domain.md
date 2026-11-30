@@ -92,13 +92,6 @@ before you add locks or queues around it.
 - **Raw SQL and bulk statements take the tenant as a required argument**, with their
   own isolation test.
 
-## Data access in Python
-
-- SQLAlchemy 2.0: the typed ORM (`Mapped`) for relational domains, Core for
-  query-shaped stores. Plain `sqlite3` for a few small tables.
-- Not the Django ORM outside Django, and not SQLModel.
-- Do not migrate an existing app for this rule.
-
 ## External APIs
 
 - **Each external API has its own anti-corruption layer**: a typed client,
@@ -117,14 +110,17 @@ before you add locks or queues around it.
 - `CONTEXT.md` is a glossary only: each term, its meaning, and the words to
   avoid. No implementation detail. Module lists and boundaries go in an ADR or
   an architecture test.
-- **An ADR is required** for a decision that changes:
-  - stored data or its format, including a version bump or a migration;
-  - a contract other code or people rely on: a CLI, an API, a file format or
-    an event;
-  - a layer or module boundary;
-  - the runtime dependencies or external services.
+- **An ADR is required only for architecturally significant, hard-to-reverse
+  decisions**, such as:
+  - choosing or changing a storage engine, core persistence model, or breaking
+    stored/wire format transition (not every routine additive schema migration);
+  - introducing or breaking a public contract relied on by external callers (a
+    CLI, an API, a file format or an event schema);
+  - changing a layer, module or service boundary;
+  - adopting a foundational runtime dependency, framework or external service
+    (not minor utility libraries).
 - Any other decision gets an ADR only when it is hard to reverse, surprising
-  without context and a real trade-off. Nothing less.
+  without context and involves a real trade-off. Nothing less.
 - An ADR is short: the context, the decision, the options rejected and why,
   and the consequences. A later ADR that changes it links back to it.
 - The PR that makes the decision adds the ADR and names it under Tradeoffs.

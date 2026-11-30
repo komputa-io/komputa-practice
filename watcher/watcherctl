@@ -27,8 +27,13 @@ usage() {
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 units=${WATCHER_UNIT_DIR:-$HOME/.config/systemd/user}
-runner=${WATCHER_RUNNER_HOME:-$HOME/.sitrep-live/runner}
-exported=$runner/current/watcher/practice-watch
+# Run a release export if WATCHER_RUNNER_HOME/current exists, otherwise run watcher/practice-watch directly.
+runner=${WATCHER_RUNNER_HOME:-}
+if [[ -n $runner ]]; then
+  exported=$runner/current/watcher/practice-watch
+else
+  exported=$here/practice-watch
+fi
 user=${USER:-$(id -un)}
 command -v systemctl >/dev/null || die "systemctl is missing: the watcher runs as a systemd user timer"
 
@@ -63,7 +68,7 @@ EOF
 }
 
 need_export() {
-  [[ -x $exported ]] || die "no release export at $exported: from app/, run: node node_modules/tsx/dist/cli.mjs scripts/install.ts --analysis --url <hub url> --token-stdin --apply (see CLAUDE.md, Deploying Sitrep Live)"
+  [[ -x $exported ]] || die "watcher binary not found or not executable at $exported"
 }
 
 apply_flag() { # apply_flag ARGS...: 1 for --apply, 0 for none

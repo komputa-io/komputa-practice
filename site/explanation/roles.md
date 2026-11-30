@@ -1,92 +1,74 @@
 ---
 title: The six roles
-description: The jobs of a software team, and which agent does each one in the practice. What each role hands on, which skills it uses, and what you decide.
+description: How Komputa Practice divides software delivery into six distinct roles and why an independent verifier checks every user-facing change.
+sidebar:
+  order: 2
 ---
 
-A software team splits its work between people with different jobs. Each job asks for a different kind of care. The practice keeps those jobs, and gives them to agents.
+Mature engineering teams separate scoping, architecture, design, implementation, operations, and review because each role optimizes for a different failure mode. Komputa Practice preserves those boundaries when working with AI coding agents.
 
-One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. A different agent plays the sixth, the Reviewer. You do not start a role by hand. The agent moves from one to the next as the work needs it, and the [playbook](/guides/playbooks) for the kind of work sets the order.
+One lead session wears five roles in turn — **Shaper**, **Architect**, **Designer**, **Developer**, and **DevOps** — guided by the active [playbook](/guides/playbooks). A separate agent always plays the sixth role, **Reviewer**, so the author never grades its own work.
 
-<img class="figure-light" src="/figures/roles.png" alt="You, the operator, say go. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. A different agent, the Reviewer, checks the work. Gates and hooks refuse what must never run.">
-<img class="figure-dark" src="/figures/roles-dark.png" alt="You, the operator, say go. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. A different agent, the Reviewer, checks the work. Gates and hooks refuse what must never run.">
+<img class="figure-light" src="/figures/roles.png" alt="Engineers direct the work. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. An independent Reviewer verifies the live change. Deterministic guards and gates refuse what must never run.">
+<img class="figure-dark" src="/figures/roles-dark.png" alt="Engineers direct the work. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. An independent Reviewer verifies the live change. Deterministic guards and gates refuse what must never run.">
 
-## Why a different agent reviews
+## Why an independent agent reviews
 
-An agent that wrote a change reads it the way it meant it. It does not see its own wrong assumptions. A second agent starts without those assumptions, runs the checks on the real software and tries to break it. The Reviewer should also use a different model from the Developer when you can: two models rarely make the same mistake.
+An agent that wrote a change reads its own diff through the assumptions it just made. A fresh verifier subagent starts without author bias, executes acceptance checks against the real built artifact, and inspects the diff critically. On high-risk Tier 3 slices, we also run an adversarial security/correctness pass using a separate model family where available.
 
-A worker that Herdr starts from a template (owner, implementer, fixer, reviewer) is a different thing. This site calls those **worker templates**, so that the word "role" stays with the six jobs on this page.
+Note on terminology: when running parallel terminal workers in Herdr (`owner`, `implementer`, `fixer`, `reviewer`), this site calls those **worker templates** so the word **role** stays reserved for the six engineering jobs below.
 
-## The roles
+## The six roles
 
-Each role has a group of skills on the [Skills by role](/reference/playbook-skills) page. A skill is a folder of instructions that the agent loads for one kind of job.
+See [Skills by role](/reference/playbook-skills) for every skill mapped to these roles.
 
 ### Shaper
 
-**Job.** Turn an idea into something that can be built. It decides what to build and how you will know it works.
-
-**What it hands on.** A one-page brief (`docs/brief.md`) with the outcome, the done check, the scope, three screens, the risks and the size.
-
-**What you decide.** Whether the idea is worth building, and what is in the first version. The Shaper argues against the idea first, because a cheap "no" is better than a finished build that nobody uses.
-
-**Skills.** [`forge-idea`](/reference/playbook-skills#forge-idea), [`app-brief`](/reference/playbook-skills#app-brief).
+- **Job:** Prevent diving into code on an unbaked idea — challenge assumptions, cut non-goals, and lock concrete acceptance checks before any file is edited.
+- **Hands on:** A 1-page Brief/Plan Artifact (`RequestFeedback: true`, or `docs/brief.md`) naming goal, non-goals, data/tenant profile, risk tier, PR slices, and acceptance criteria.
+- **Engineer decides:** Whether the feature is worth building, what gets cut from v1, and explicit go-ahead before build starts.
+- **Tools & skills:** Antigravity `/grill-me` and `/plan`, [`practice-help`](/reference/skills#practice-help).
 
 ### Architect
 
-**Job.** Choose the structure that keeps the next change small: the data model, the public contract and the module boundaries. These cost most to change later.
-
-**What it hands on.** A decision on where the logic goes, what the data looks like and how errors travel. For code that already exists, an explanation of how it works and why.
-
-**What you decide.** The answers to the template questions that the structure depends on, such as how many users and tenants there will be.
-
-**Skills.** [`house-architecture`](/reference/playbook-skills#house-architecture), [`how`](/reference/playbook-skills#how), [`why`](/reference/playbook-skills#why), [`teach`](/reference/playbook-skills#teach).
+- **Job:** Choose durable boundaries — domain types, vertical slices, tenant/user isolation, and error contracts — that keep future changes small.
+- **Hands on:** Architecture decisions (`AGENTS.md` / ADRs) and slice boundaries before code is written.
+- **Engineer decides:** Profile decisions (single vs. multi-tenant, public vs. internal API, irreversible migrations).
+- **Tools & skills:** [`house-architecture`](/reference/playbook-skills#house-architecture).
 
 ### Designer
 
-**Job.** Make the screens, and make them feel right.
-
-**What it hands on.** Three sketched screens from the brief, then a chosen design built from two or three options and judged on evidence.
-
-**What you decide.** Taste. The agent shows options. You choose.
-
-**Skills.** [`open-design`](/reference/playbook-skills#open-design), [`impeccable`](/reference/playbook-skills#impeccable), [`hallmark`](/reference/playbook-skills#hallmark), [`design-taste-frontend`](/reference/playbook-skills#design-taste-frontend), and the motion skills such as [`animation-vocabulary`](/reference/playbook-skills#animation-vocabulary).
+- **Job:** Shape user-facing screens, visual tokens, states, and responsive behaviour so interfaces feel intentional without carrying global design-skill bloat.
+- **Hands on:** Visual direction and reusable `DESIGN.md` via Google Stitch (`stitch` MCP) or a focused HTML prototype, plus verified desktop (1440 px) and mobile (390 px) browser checks.
+- **Engineer decides:** Product taste, brand alignment, and trade-offs between visual options.
+- **Tools & skills:** Google Stitch MCP (`stitch`), headless browser verification (`agent-browser`), and optional per-repo skills in `.agents/skills/` for specialized illustration kits.
 
 ### Developer
 
-**Job.** Write the code and its tests, with the house rules for the language.
-
-**What it hands on.** One pull request at a time, with tests for the domain rules and the happy path, and a run of the real behaviour.
-
-**What you decide.** Nothing during the build, once you said go. You read the report.
-
-**Skills.** [`house-python`](/reference/playbook-skills#house-python), [`house-typescript`](/reference/playbook-skills#house-typescript), [`house-dotnet`](/reference/playbook-skills#house-dotnet), [`pstack:tdd`](/reference/playbook-skills#tdd).
+- **Job:** Implement one pull request slice at a time with clean domain types and risk-proportionate tests.
+- **Hands on:** A passing local gate (`scripts/gate.sh --full`), clean git history, and a concise verification report.
+- **Engineer decides:** Nothing during routine execution once the plan is approved; intervenes only on escalations or review.
+- **Tools & skills:** [`house-python`](/reference/playbook-skills#house-python), [`house-typescript`](/reference/playbook-skills#house-typescript), [`house-dotnet`](/reference/playbook-skills#house-dotnet), [`house-shell`](/reference/playbook-skills#house-shell).
 
 ### DevOps
 
-**Job.** Get the work to users and keep it running: the pipeline, the deploy, the health checks and the alerts.
-
-**What it hands on.** A pipeline whose every pin and credential is explicit, a deploy that ends at the last good state when it fails, and an alert that can fire.
-
-**What you decide.** Where the service runs, and when it goes live.
-
-**Skills.** [`house-delivery`](/reference/playbook-skills#house-delivery), [`house-otel`](/reference/playbook-skills#house-otel), [`house-shell`](/reference/playbook-skills#house-shell).
+- **Job:** Build reproducible CI/CD pipelines, pinned toolchains, security scans, telemetry, and safe rollbacks.
+- **Hands on:** Immutable pins, short-lived credentials, health checks, and verified deploy/rollback paths.
+- **Engineer decides:** Hosting target, production access, and go-live timing.
+- **Tools & skills:** [`house-delivery`](/reference/playbook-skills#house-delivery), [`house-otel`](/reference/playbook-skills#house-otel), [`house-shell`](/reference/playbook-skills#house-shell).
 
 ### Reviewer
 
-**Job.** Check the work on the real software, and try to break it. It never reviews its own work.
+- **Job:** Independently execute acceptance checks against the real software, inspect the diff, and try to break the change.
+- **Hands on:** Pass/fail evidence per acceptance criterion with exact commands and outputs.
+- **Engineer decides:** Final sign-off on high-risk findings and trade-offs.
+- **Risk sizing:** Tier 1 changes (docs, isolated refactors, trivial fixes) rely on the gate plus author/lead verification. Tier 2 changes require an independent verifier subagent. Tier 3 changes (security, billing, auth, irreversible data) add an adversarial review pass.
 
-**What it hands on.** A pass or fail for each acceptance check, with the commands it ran and what they printed.
+## Cross-cutting skills
 
-**What you decide.** Whether a finding matters. A finding that a user would hit stops the release. A small defect does not.
-
-**How the practice sizes it.** A fix needs no Reviewer: the owner's run and the lead's read are enough. A change that a user will see gets one Reviewer. A change with security, money or data that cannot be restored also gets one adversarial review by a reviewer on another model. See [the rules](/reference/rules) for the tiers.
-
-**Skills.** [`design-review`](/reference/playbook-skills#design-review), [`agent-browser`](/reference/playbook-skills#agent-browser), [`blast-radius`](/reference/playbook-skills#blast-radius), [`benchmark-checklist`](/reference/playbook-skills#benchmark-checklist), [`pstack:create-verification-skill`](/reference/playbook-skills#create-verification-skill).
-
-## Skills that fit no single role
-
-Some skills serve every role: running a long build in a pane you can watch, keeping a decision log, catching you up after a break, and turning a mistake into a check. They are in the **Any role** group on the skills page.
+Cross-cutting skills — such as [`briefing`](/reference/playbook-skills#briefing) for on-demand status briefings across sessions and repos, [`herdr`](/reference/playbook-skills#herdr) for visible parallel workers, [`practice-help`](/reference/skills#practice-help) for tier/playbook selection, and [`standards-feedback`](/reference/playbook-skills#standards-feedback) for turning review findings into permanent rules — support every role.
 
 ## Next
 
-- [The life of a program](/explanation/life-of-a-program) follows one program through these roles, from the plan to the merge.
-- [Start your own project](/guides/start-your-own-project) runs the roles on your idea.
+- [Evidence and safety](/explanation/evidence-and-safety)
+- [The life of a program](/explanation/life-of-a-program)

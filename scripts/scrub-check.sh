@@ -83,18 +83,16 @@ sed -e 's/\r$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^#/d' -e '/^
 cat >"$tmp/patterns" <<'EOF'
 home path	/home/[a-z_][a-z0-9_.-]*
 private IP	(^|[^0-9.])(192\.168|10\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}
-personal domain	[k]hn\.family
 secret tool	(get|set)[-]secret
-former employer	[k]walee
 email address	[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})*\.[a-z]{2,}
 homelab host	(^|[^a-z0-9])(homelab[0-9]+|hl[0-9]{2}|ws[0-9]{2}(-[a-z]+)?|lxc-?[0-9]{2,4})([^a-z0-9]|$)
 forge URL	(https?|ssh)://[^[:space:]]*(onedev|:661[01])
 Anthropic key	sk-ant-[a-z0-9_-]{20,}
-OpenAI-style key	(^|[^a-z0-9])sk-[a-z0-9]{32,}
+OpenAI-style key	(^|[^a-z0-9])(sk-(proj|svcacct)-[a-z0-9_-]{20,}|sk-[a-z0-9]{32,})
 GitHub token	(gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{30,})
-AWS key	akia[0-9a-z]{16}
+AWS key	(akia|asia)[0-9a-z]{16}
 Google key	aiza[0-9a-z_-]{35}
-Slack token	xox[abprs]-[0-9a-z-]{10,}
+Slack token	xox[abprs]-[a-z0-9-]{10,}
 private key	-----begin [a-z ]*private key-----
 EOF
 
@@ -124,7 +122,6 @@ content() {
     rev) git cat-file blob "$rev:$1" ;;
   esac
 }
-
 found=0 unreadable=0
 report() {
   printf '%s\n' "$1" >&2
@@ -241,6 +238,16 @@ case $mode in
       readlink -- "$f" >"$tmp/blob"
       check_target "$f" "$tmp/blob"
     done <"$tmp/files"
+    ;;
+  staged)
+    git ls-files -s -z >"$tmp/entries"
+    while IFS= read -r -d '' rec; do
+      [[ $rec == 120000\ * ]] || continue
+      meta=${rec%%$'\t'*}
+      read -r _ blob_sha _ <<<"$meta"
+      git cat-file blob "$blob_sha" >"$tmp/blob" 2>/dev/null || die "cannot read a staged symlink"
+      check_target "${rec#*$'\t'}" "$tmp/blob"
+    done <"$tmp/entries"
     ;;
   rev)
     git ls-tree -r -z "$rev" >"$tmp/entries"

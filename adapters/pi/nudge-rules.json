@@ -1,0 +1,207 @@
+[
+ {
+  "id": "new-app",
+  "title": "Start a new app",
+  "tier": 2,
+  "triggers": [
+   "new app",
+   "build an app",
+   "start a new project",
+   "new service",
+   "new tool",
+   "from scratch"
+  ],
+  "done_check": "Is the idea clear enough to brief? If not, pressure-test it first (e.g. /grill-me). Then: what does a user do with v1, and what proves it works?",
+  "skills": [
+   "house-architecture",
+   "house-python",
+   "house-typescript",
+   "house-dotnet",
+   "house-shell",
+   "house-otel",
+   "house-delivery"
+  ]
+ },
+ {
+  "id": "new-feature",
+  "title": "Add a feature",
+  "tier": 2,
+  "triggers": [
+   "new feature",
+   "add a feature",
+   "add support for",
+   "build a feature"
+  ],
+  "done_check": "Is the scope clear enough for a 1-page Brief (run /grill-me first if not)? What can a user do after this, and what live run proves it works?",
+  "skills": [
+   "house-architecture",
+   "house-python",
+   "house-typescript",
+   "house-dotnet",
+   "house-shell"
+  ]
+ },
+ {
+  "id": "bug-fix",
+  "title": "Fix a bug",
+  "tier": 1,
+  "triggers": [
+   "fix a bug",
+   "fix the bug",
+   "broken",
+   "regression",
+   "crash",
+   "not working",
+   "doesn't work",
+   "is failing"
+  ],
+  "done_check": "What does the failing case do now, and what should it do?",
+  "skills": []
+ },
+ {
+  "id": "ui-change",
+  "title": "Change a screen",
+  "tier": 2,
+  "triggers": [
+   "redesign",
+   "page looks",
+   "screen looks",
+   "change the screen",
+   "ui layout",
+   "css layout"
+  ],
+  "done_check": "Which design board, Stitch DESIGN.md, or baseline screenshot are we matching, and how will we inspect desktop and mobile renders?",
+  "skills": [
+   "house-typescript"
+  ]
+ },
+ {
+  "id": "new-function",
+  "title": "Add a function",
+  "tier": 1,
+  "triggers": [
+   "new function",
+   "add a function",
+   "add a method",
+   "add a helper",
+   "write a function"
+  ],
+  "done_check": "What does it return on a normal input and on the failure case that matters?",
+  "skills": [
+   "house-architecture",
+   "house-python",
+   "house-typescript",
+   "house-dotnet",
+   "house-shell"
+  ]
+ },
+ {
+  "id": "refactor",
+  "title": "Refactor",
+  "tier": 1,
+  "triggers": [
+   "refactor",
+   "restructure",
+   "split this file",
+   "clean up the",
+   "simplify the"
+  ],
+  "done_check": "What behaviour must stay identical, and what test pins it?",
+  "skills": [
+   "house-architecture"
+  ]
+ },
+ {
+  "id": "investigation",
+  "title": "Understand how something works",
+  "tier": 1,
+  "triggers": [
+   "how does",
+   "why does",
+   "walk me through"
+  ],
+  "done_check": "What decision does this explanation feed?",
+  "skills": []
+ },
+ {
+  "id": "unattended",
+  "title": "Run unattended or overnight",
+  "tier": 2,
+  "triggers": [
+   "run overnight",
+   "overnight run",
+   "overnight session",
+   "unattended",
+   "while i sleep",
+   "going to bed",
+   "run until done",
+   "autopilot",
+   "leave it running"
+  ],
+  "done_check": "What checkable exit condition stops the run, and what may it do without asking?",
+  "skills": [
+   "herdr"
+  ]
+ },
+ {
+  "id": "delivery",
+  "title": "Change a pipeline or infrastructure",
+  "tier": 2,
+  "triggers": [
+   "ci pipeline",
+   "cd pipeline",
+   "ci job",
+   "buildspec",
+   "deploy script",
+   "deploy job",
+   "terraform",
+   "helm",
+   "bicep",
+   "dockerfile",
+   "github workflow"
+  ],
+  "done_check": "What happens on a green run, and how does the release end at the last good state on failure?",
+  "skills": [
+   "house-delivery",
+   "house-shell"
+  ]
+ },
+ {
+  "id": "correction",
+  "title": "A mistake got through, or you corrected the agent",
+  "tier": 1,
+  "triggers": [
+   "that's wrong",
+   "you forgot",
+   "not what i asked",
+   "keeps doing",
+   "you should have"
+  ],
+  "done_check": "What is the highest layer in the quality funnel that can stop this from recurring?",
+  "skills": [
+   "standards-feedback"
+  ]
+ },
+ {
+  "id": "resume",
+  "title": "Resume earlier work or get a briefing",
+  "tier": 1,
+  "triggers": [
+   "where did we leave off",
+   "pick up where",
+   "resume work",
+   "resume the",
+   "catch me up",
+   "what did we do",
+   "sitrep",
+   "briefing",
+   "what happened overnight",
+   "morning brief",
+   "status brief"
+  ],
+  "done_check": "Which branch, PR, session, or blocker needs attention, and what is the next concrete step?",
+  "skills": [
+   "briefing"
+  ]
+ }
+]

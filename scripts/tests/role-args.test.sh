@@ -117,7 +117,9 @@ expect 'local, free, labels a template worker backend=local' "--model codegen --
 expect 'local, free, leaves a terminal with no template unlabelled' "--model codegen --settings $cfg|" \
   "$(asworker '{"labels":{},"template":null}' '{"terminals":[]}' bug-fix)|$(cat "$root/hc.log")"
 expect 'local, busy in another terminal, falls back to the sheet line' '--model sonnet --effort low' \
-  "$(asworker '{"labels":{}}' '{"terminals":[{"address":"t2"}]}' bug-fix)"
+  "$(asworker '{"labels":{}}' '{"terminals":[{"address":"t2","state":"live"}]}' bug-fix)"
+expect 'local, exited terminal with backend=local does not block a new worker' "--model codegen --settings $cfg" \
+  "$(asworker '{"labels":{}}' '{"terminals":[{"address":"t2","state":"exited"}]}' bug-fix)"
 expect 'a model=local label runs the local model' "--model codegen --settings $cfg" \
   "$(asworker '{"labels":{"model":"local"}}' '{"terminals":[]}' feature)"
 

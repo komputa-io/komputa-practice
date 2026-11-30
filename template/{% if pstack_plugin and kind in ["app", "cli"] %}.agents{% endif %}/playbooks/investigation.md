@@ -1,6 +1,6 @@
 ---
 extends: [investigation]
-when: "Understand how something works: A change made without a traced model of the code fixes the symptom at the first plausible spot."
+when: "Understand how something works: Changing code without tracing how it actually runs leads to symptom patches at the first plausible spot."
 ---
 
 ### Understand how something works, with the house steps
@@ -8,4 +8,4 @@ when: "Understand how something works: A change made without a traced model of t
 Generated from `process/playbooks.toml` in komputa-practice. Do not edit it: change that file.
 
 - **After** "Trace the code the question is about."
-  Ask how it works now, and why it was built that way, before you change it. Skill: `how`, `why`, `teach`.
+  Trace the live code path, callers, tests, and decision records (in Antigravity: delegate broad surveys to the `research` subagent) and report with exact file:line citations before editing anything.

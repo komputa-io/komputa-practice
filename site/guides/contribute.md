@@ -1,76 +1,75 @@
 ---
 title: Contribute to the practice
-description: Change a rule, add a hook or a check, add a template question, or change these docs, with the checks each change needs.
+description: Change a rule, add a guard or check, add a template question, or update these docs, with the checks each change needs.
 sidebar:
   order: 8
 ---
 
-This guide is for a maintainer who changes the practice itself. Every change goes through a pull request, and `scripts/check.sh` runs on each one in CI.
+This guide is for maintainers and contributors changing `komputa-practice` itself. Repository-specific instructions live in `AGENTS.md` (imported by `CLAUDE.md` via `@AGENTS.md`). Every change goes through a pull request, and `.onedev-buildspec.yml` runs `scripts/check.sh`, template tests, docs build + smoke checks, and Duplicate code on each PR.
 
 ## Before you start
 
-- A clone of the practice with its git hooks on: `git config core.hooksPath .githooks`.
-- `uv`, `jq`, and Node 22.19 or later for the docs.
-- The scrub denylist. See [Give a client a copy](/guides/deploy#give-a-client-a-copy).
+- Clone the repo and turn on its git hooks: `git config core.hooksPath .githooks`.
+- Install `uv`, `jq`, and Node 22.19 or later (for the docs build and adapter tests).
+- Set up your local scrub denylist so `scripts/scrub-check.sh` can verify your commits. See [Give a client a copy](/guides/configure#give-a-client-a-copy).
 
-Run every check before you open a pull request:
+Run the repository checks before opening a pull request:
 
 ```sh
 scripts/check.sh
 ```
 
-It finds the scripts and the tests from git, so a new one needs no edit to the check.
+It discovers scripts and tests from git, so new shell tests run automatically.
 
 ## Change a rule
 
-- A **working rule** lives in `rules/working-rules.md`. Before you add one, try each layer above prose: a check, a hook, a test. Say in the pull request which layer you chose and why no higher layer can hold it. When a check replaces a rule, remove the rule in the same change.
-- A **house rule** lives in a house skill, `skills/house-*/SKILL.md`. `skills/CONVENTIONS.md` says how each one is written: complete on its own, worded for every caller, with no process steps. `scripts/check-skill-refs.sh` checks that each skill a skill names is installed.
+- **Working rules** live in `rules/working-rules.md` (and `rules/leadonly-rules.md` for external worker leads). Before adding prose, try higher layers of the [quality funnel](/explanation/quality-funnel): types, lints, tests, CI, or a PreToolUse guard. Record which layer you chose in the PR. When a rule moves between prose and machine enforcement, update `docs/enforcement-matrix.md` ([Enforcement matrix](/reference/enforcement)) in the same PR.
+- **House skills** live in `skills/house-*/SKILL.md`. Follow `skills/CONVENTIONS.md`: complete on its own, clear for any agent, and free of private environment references. `scripts/check-skill-refs.sh` verifies skill cross-references.
 
-## Add a hook
+## Add a guard
 
-1. Write `gates/block-<name>.sh`. Its header comment, right after the shebang, says what it refuses and why. The [Gates](/reference/gates) page is built from that header.
-2. Write `gates/block-<name>.test.sh` with hostile input: the commands that must be refused, and the ones that must pass.
-3. Add its entry, with `"onFailure": "block"`, to `gates/gates.json`.
-4. Copy it to `~/.claude/hooks/`, register it, and run `gates/check-live.sh`.
+1. Write `gates/block-<name>.sh` following `gates/CONTRACT.md` (fail-closed exit 2 on bad payloads or internal errors; reuse `gates/shell-parse.sh` for Bash parsing). Place a concise header comment directly after the shebang — the generated [Guards](/reference/guards) page builds from it.
+2. Write `gates/block-<name>.test.sh` covering both hostile inputs that must be refused and safe commands that must pass.
+3. Register the guard in `gates/gates.json` (with `"onFailure": "block"`). Antigravity (`adapters/antigravity/dispatch.mjs`), Pi (`adapters/pi/dispatch.ts`), and Claude Code (`scripts/install.sh --agent claude`) all read `gates/gates.json`.
+4. Add a row to `docs/enforcement-matrix.md` and update `site/reference/repo-layout.md`.
+5. Sync live installs with `scripts/install.sh --agent all --apply` and confirm `gates/check-live.sh` exits 0.
 
-## Add a template question or a template check
+## Add a template question or template check
 
-The template is `copier.yml` and `template/`. Its tests are in `standards/`:
+The Copier template lives in `copier.yml` and `template/`. Run its test suite from `standards/`:
 
 ```sh
 cd standards && uv run --locked pytest -n auto
 ```
 
-A new check comes with a test that fails on the mistake and passes on the fix. The [Template questions](/reference/template-questions) page is built from `copier.yml`, so a new question's `help:` is its documentation.
+Every new check ships with a test that fails on the mistake and passes on the fix. The [Template questions](/reference/template-questions) page is generated from `copier.yml`, so each question's `help:` text is its documentation.
 
 ## Change these docs
 
-- A page lives in `site/`. A few repo files are imported instead: `scripts/docs-prepare.mjs` lists them. The Hooks, Skills and Template questions pages are generated: change their source, never the page.
-- Each page is one kind: a tutorial, a guide, an explanation or a reference. It has a `title` and a one-sentence `description`, and ends with "Next steps".
-- Write in Simplified Technical English (ASD-STE100): one idea in each sentence, active voice, short words, and one instruction in each step. The `ste` skill has the rules. Cut every sentence that teaches nothing.
-- Give each page enough detail for a new reader to do the task and to know why. A guide or tutorial says what to do, what happens, what a failure looks like and how to fix it. An explanation says why the practice behaves as it does. Define each term where it first appears, or link to where it is defined.
-- Test a page on a reader who has never seen the practice. They must finish its task from the page alone.
-- A diagram is an HTML file in `docs/`. Render it to a light and a dark PNG, look at both, and add each new PNG to `.scrub-binary-ok`:
+- Hand-written pages live under `site/`. Several pages are imported or generated by `scripts/docs-prepare.mjs` (working rules, enforcement matrix, lead-only rules, guards, skills, playbook pages, template questions, changes, and archive). Always edit the source file, never `.site/`.
+- Keep every page focused on one kind: start, guide, explanation, or reference. Include `title`, a one-sentence `description`, and a `Next steps` section.
+- Write clearly and directly: active voice, one idea per sentence, one action per step, and real commands with expected failure and recovery notes.
+- Diagrams live as HTML sources in `docs/`. Render light and dark PNGs, inspect both, and record approved PNGs in `.scrub-binary-ok`:
 
   ```sh
   python3 scripts/docs-figures.py docs/<name>.html
   ```
 
-  A page shows the pair with `<img class="figure-light" …>` and `<img class="figure-dark" …>`.
-- Build and check the site:
+- Build, link-check, and smoke-test the docs site:
 
   ```sh
   npm ci --ignore-scripts
   npm run docs:build && npm run docs:check && npm run docs:smoke
-  npm run docs:dev     # a live preview on http://localhost:4321
+  npm run docs:dev     # live preview at http://localhost:4321
   ```
 
-  `docs:check` fails on a broken internal link. `docs:smoke` starts the built server and checks `llms.txt`, a Markdown copy, the MCP search, each tab's index page and every image.
+  `docs:check` fails on broken internal links. `docs:smoke` starts the built server and checks `llms.txt`, Markdown copies, MCP search, tab roots, and images.
 
-- `package.json` pins `@astrojs/react` to 7.0.1 with an `overrides` entry, because a plain install of Blume 2.2.6 did not finish in 100 seconds without it (ADR 0040 in herdr-projects). Remove the entry when a Blume release drops the need, and check that `npm ci` still finishes fast.
-- `DOCS_TARGET=cloudflare npm run docs:build` builds the Cloudflare Worker that `docs-deploy.yml` ships. Every other build is the Node server.
+- `package.json` pins `@astrojs/react` to `7.0.1` via `overrides` so `npm ci` finishes quickly under Blume 2.2.6. Drop the override only after confirming a newer Blume release installs cleanly without it.
+- `DOCS_TARGET=cloudflare npm run docs:build` builds the Cloudflare Worker deployed by `.github/workflows/docs-deploy.yml`; all other builds produce the local Node server.
 
 ## Next steps
 
-- [The quality funnel](/explanation/quality-funnel): where each kind of check belongs.
-- [Turn a review finding into a rule](/guides/review-finding-to-rule): the usual reason for a change.
+- [The quality funnel](/explanation/quality-funnel): where each defence belongs.
+- [Turn a review finding into a rule](/guides/review-finding-to-rule): closing the loop from review comment to permanent check.
+- [Repo layout](/reference/repo-layout): where every script, adapter, guard, and doc lives.

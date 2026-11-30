@@ -1,109 +1,107 @@
 ---
 title: Introduction
-description: What Komputa Practice is, who it is for, the six roles, what you do and what the agent does, and the words you will meet.
+description: What Komputa Practice is, the five-layer quality funnel, the six roles, what engineers own versus what agents execute, and core terminology.
 sidebar:
   order: 1
 ---
 
-Komputa Practice is a way to build software with an AI coding agent. It was built and measured with one person in charge. To use it with a team, read [Use it in a team](/guides/team). You bring the idea and make the decisions. The agent does the work. A second agent checks it. Rules and checks stop the mistakes that cost money, data or trust.
+Komputa Practice is an engineering methodology and toolchain for shipping production software with AI coding agents. It works for a single lead engineer and scales cleanly to engineering teams (see [Use it in a team](/guides/team)). Engineers own product direction, architecture decisions, and risk sign-off; agents implement inside deterministic guards; an independent verifier checks every user-facing change; and repository CI enforces the same baseline on every pull request.
 
-This page is for anyone who wants to know what the practice is before they install it. You need no experience with coding agents. To install it straight away, go to the [Quickstart](/start/quickstart).
+This page explains how the system fits together before you install anything. Ready to install? Jump straight to [Set up your agent](/start/set-up) or the [Quickstart](/start/quickstart).
 
 ## The problem
 
-A coding agent writes code faster than a person can review it. When your review is the only check, it fills with mistakes that a cheaper check could have caught, and it becomes the slowest step.
+AI coding agents generate code faster than humans can manually review it. When human review is the primary quality gate, reviewers drown in formatting, type, security, and regression checks that machines catch faster and more consistently.
 
-The practice answers with one rule: catch each mistake at the highest layer that can hold it, and keep your review for what only a person can decide.
+The practice answers with one rule: **catch every mistake at the highest layer that can hold it**, reserving human review for architecture, business risk, and product judgment.
 
 <img class="figure-light" src="/figures/quality-funnel.png" alt="A funnel of five layers that catch mistakes: codebase, static analysis, verification, prose and human review, with an arrow that moves each lesson up.">
 <img class="figure-dark" src="/figures/quality-funnel-dark.png" alt="A funnel of five layers that catch mistakes: codebase, static analysis, verification, prose and human review, with an arrow that moves each lesson up.">
 
-The top layer is the code itself: a good design makes the mistake impossible to write. The next layers are machines that refuse the mistake, then runs of the real software. Written rules come fourth, because nothing fails when an agent skips one. You are the last layer. [The quality funnel](/explanation/quality-funnel) explains each layer.
+1. **Codebase** — strong domain types and boundaries make invalid states unrepresentable.
+2. **Static analysis & guards** — PreToolUse guards, linters, type checkers, and security scanners refuse mistakes automatically.
+3. **Verification** — an independent verifier agent runs acceptance checks on the real artifact.
+4. **Prose** — concise working rules and language skills guide judgment where no static check exists.
+5. **Human review** — engineers make the high-leverage calls on scope, risk, and taste.
+
+[The quality funnel](/explanation/quality-funnel) walks through each layer and how review findings climb the funnel over time.
 
 ## Six roles
 
-A team splits software work between people with different jobs. The practice keeps those jobs and gives them to agents. One agent wears five roles in turn. A different agent plays the sixth, because a reviewer that wrote the code cannot see its own mistakes.
+Rather than treating an agent as an undifferentiated code generator, the practice separates delivery into six distinct roles. One session wears the first five in sequence; a separate agent always plays Reviewer so the author never grades its own work.
 
-<img class="figure-light" src="/figures/roles.png" alt="You, the operator, say go. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. A different agent, the Reviewer, checks the work. Gates and hooks refuse what must never run.">
-<img class="figure-dark" src="/figures/roles-dark.png" alt="You, the operator, say go. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. A different agent, the Reviewer, checks the work. Gates and hooks refuse what must never run.">
+<img class="figure-light" src="/figures/roles.png" alt="Engineers direct the work. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. An independent Reviewer verifies the live change. Deterministic guards and gates refuse what must never run.">
+<img class="figure-dark" src="/figures/roles-dark.png" alt="Engineers direct the work. One agent wears five roles in turn: Shaper, Architect, Designer, Developer and DevOps. An independent Reviewer verifies the live change. Deterministic guards and gates refuse what must never run.">
 
-| Role | What it does | Skills it uses |
+| Role | What it owns | Tools & bundled skills |
 |---|---|---|
-| Shaper | Asks you questions and writes a one-page brief of what to build. | `forge-idea`, `app-brief` |
-| Architect | Chooses the structure: where code goes, what the data looks like. | `house-architecture` |
-| Designer | Makes the screens and checks them. | `open-design`, `design-review` |
-| Developer | Writes the code and the tests. | `house-python`, `house-typescript`, `house-dotnet` |
-| DevOps | Builds the pipeline, deploys and watches the service. | `house-delivery`, `house-otel` |
-| Reviewer | Runs the checks on the real code and tries to break the change. | the verifier role |
+| Shaper | Clarifies intent, constraints, and acceptance criteria before coding starts. | Antigravity `/grill-me` and `/plan`, `practice-help` |
+| Architect | Shapes domain boundaries, vertical slices, and data isolation. | `house-architecture` |
+| Designer | Prototypes and reviews user-facing screens and interactions. | Native design/browser tools or optional external design tools |
+| Developer | Implements slices and risk-proportionate tests. | `house-python`, `house-typescript`, `house-dotnet`, `house-shell` |
+| DevOps | Configures CI/CD, security scans, telemetry, and release rollouts. | `house-delivery`, `house-otel` |
+| Reviewer | Verifies acceptance checks live and reads the diff independently. | Independent verifier subagent |
 
-You do not have to start a role by hand. The agent moves between them as the work needs. [The six roles](/explanation/roles) says what each one hands on and what you decide.
+[The six roles](/explanation/roles) details what each role hands off and which decisions stay with engineers.
 
-## What you do and what the agent does
+## What engineers own vs. what the agent executes
 
-| You | The agent |
+| Engineer / Operator | Agent |
 |---|---|
-| Say what you want, and answer its questions. | Asks the questions, then writes the brief and a short plan. |
-| Read the plan and say go. | Builds one pull request at a time, with tests. |
-| Read the report. | Runs the checks and asks a verifier to run them again. |
-| Decide what only a person can: money, risk, taste. | Merges when every check passed, and reports each merge. |
+| Defines the goal, constraints, and acceptable risk. | Clarifies open questions, proposes a risk tier, and writes a concise plan. |
+| Approves the plan (or narrows scope) and says go. | Builds one pull request per slice with risk-proportionate tests. |
+| Reviews the verification report and architectural trade-offs. | Runs the full repo gate and delegates independent verification. |
+| Decides money, security risk, data migrations, and product taste. | Merges on green CI (unless repo policy holds merges for human approval) and reports results. |
 
-You stay in charge. The agent never needs your answer to a question that a run can settle. It makes a sensible choice, records it and tells you.
-
-## Platform and cost
-
-- The practice is tested on Linux only. macOS should work, because the guards are Bash scripts. Windows needs [WSL](/reference/terms#w) (Linux inside Windows). Neither is tested.
-- [What it costs](/start/cost) gives the real spend of one run: about $300 a day at API rates for many parallel agents, and about $4 for the median pull request.
+Whenever a decision can be settled by reading the repo or running a test, the agent resolves it, states `Default taken:`, and keeps moving instead of stalling on trivial questions.
 
 ## Your first hour
 
-1. Read this page (10 minutes).
-2. Install the practice for your agent: [Set up Pi](/start/set-up-pi) or [Set up Claude Code](/start/set-up-claude-code) (15 minutes).
-3. Follow the [Quickstart](/start/quickstart). You see a guard refuse a forced push, then you ask for one small feature and read the agent's plan and report (30 minutes).
+1. Read this introduction (10 minutes).
+2. Install for your agent: [Set up your agent](/start/set-up) — **Antigravity** (recommended), **Pi**, or **Claude Code** (10 minutes).
+3. Run the [Quickstart](/start/quickstart) on the sample repo to watch a guard refuse a forced push and a full tier-2 slice move through the funnel (30 minutes).
 
-The smallest useful path stops there. You can leave out each of these, and start again later:
+Every optional component can be adopted incrementally:
 
-| You can skip | When you need it |
+| Optional piece | When to add it |
 |---|---|
-| The [Quickstart](/start/quickstart) | When you want to see each layer work on a sample repo. |
-| The project template and Copier | When you start a new app or bring a repo in. You can first talk to the agent in a plain folder, with the guards and the rules installed. |
-| pstack | When you want the playbooks or the model for each role. Without it you have the guards and the rules only. |
-| The watcher, herdr and Sitrep Live | When you run many agents, or sessions that nobody watches. |
+| [Quickstart](/start/quickstart) | When you want a safe sandbox to test every layer end to end. |
+| Copier project template | When you start a new repository or standardize CI and gates on an existing codebase. |
+| Optional `pstack` plugin | When you want third-party multi-step playbooks (`poteto-mode`) on Claude Code or Pi. Antigravity's native `/plan`, `/grill-me`, `/goal`, and subagents cover these workflows natively. |
+| Herdr, watcher & [Operator Inbox](/guides/operator-inbox) | When you run parallel worker terminals or unattended overnight sessions. |
 
 ## How the pieces fit
 
-<img class="figure-light" src="/figures/how-it-fits.png" alt="How the pieces fit: the practice repo's rules, hooks and skills link into your agent setup, which your agent loads together with pstack's roles. Your agent sends pull requests to your repo, which the project template started.">
-<img class="figure-dark" src="/figures/how-it-fits-dark.png" alt="How the pieces fit: the practice repo's rules, hooks and skills link into your agent setup, which your agent loads together with pstack's roles. Your agent sends pull requests to your repo, which the project template started.">
+<img class="figure-light" src="/figures/how-it-fits.png" alt="How the pieces fit: the practice repo's rules, guards and skills install into Antigravity, Pi or Claude Code. The agent builds and verifies pull requests against repos created from the Copier project template.">
+<img class="figure-dark" src="/figures/how-it-fits-dark.png" alt="How the pieces fit: the practice repo's rules, guards and skills install into Antigravity, Pi or Claude Code. The agent builds and verifies pull requests against repos created from the Copier project template.">
 
-- **Rules, hooks and skills** live in the practice repo. You link them into your agent's setup.
-- **pstack** gives the agent its playbooks and the model for each role.
-- **Your agent**, in one session, loads all of it. It plans the work, builds each pull request, asks a verifier to check it, and merges.
-- **The project template** starts your repo with its gate, its CI and an instructions file for the agent.
+- **Rules, guards, and skills** live in `komputa-practice` and install into Antigravity, Pi, or Claude Code via `scripts/install.sh`.
+- **Your agent** loads `AGENTS.md` (with `CLAUDE.md` importing `@AGENTS.md` for Claude Code), runs inside the PreToolUse guards, and delegates verification to a fresh subagent.
+- **The Copier template** seeds each repository with `scripts/gate.sh`, `.githooks/pre-commit`, CI workflows, security scans, and project-level `AGENTS.md`.
 
-[How it fits](/explanation/how-it-fits) says who owns each part and how a rule changes.
+[How it fits](/explanation/how-it-fits) explains ownership boundaries and how lessons feed back into standards.
 
 ## Words you will meet
 
 | Word | Meaning |
 |---|---|
-| Operator | You: the person who runs the agent and says go. |
-| Agent | The AI coding tool that does the work (Pi or Claude Code). |
-| Skill | A folder with a `SKILL.md` file. It tells the agent how to do one kind of job well. The agent loads it when the job matches. |
-| Rule | A written instruction, such as "merge only when every check passed". Prose, so an agent can skip it. |
-| Hook or guard | A small script that runs before each action the agent takes, such as a command or a file write. It refuses the few actions that must never run, for example a forced push. The agent cannot skip it. |
-| Gate | The checks that run on your code before a commit or a merge: formatting, rules for clean code, types and tests. A commit or merge waits until they pass. |
-| Tier | The size of the process for one change, set by how much a mistake would cost: 1 (a fix), 2 (a feature), 3 (high risk). The agent picks the tier, says which and why in its reply, and you can change it. Higher tiers get more checks. |
-| Verifier | A second agent that runs the acceptance checks of one pull request on the real code and reads its diff. It did not write the change. |
-| Forge | The service that hosts your repos and pull requests, such as GitHub or OneDev. |
-| Program | One planned piece of work, built as one or more pull requests. |
-| Playbook | A written procedure for one kind of job, such as starting a new app. See [Playbooks](/guides/playbooks). |
-| pstack | A set of skills and playbooks from a third party, with the model for each role. [Set up Pi](/start/set-up-pi#what-pstack-is-and-whether-you-need-it) says what it adds and whether you need it. |
-| Template | The project template: a starting repo with the gate and CI already set up, kept current with `copier update` (Copier is the tool that makes a repo from a template). |
+| Operator | The engineer directing the agent and approving high-impact decisions. |
+| Agent | The coding harness executing work: **Antigravity** (primary), **Pi**, or **Claude Code**. |
+| Skill | A directory containing `SKILL.md` and focused references loaded on demand for a specific engineering domain. |
+| Rule | A written instruction in `rules/working-rules.md`. Prose guides judgment; guards and gates enforce hard limits. |
+| Guard | A deterministic script in `gates/` that runs before a tool call and refuses unsafe actions (forced push, secret write, credential read, destructive delete, name-based process kill). |
+| Gate | The repository's single verification script (`scripts/gate.sh`) covering format, lint, types, tests, secret scan, and dependency vulnerabilities. |
+| Tier | Process weight matched to risk: **Tier 1** (docs/fix/refactor), **Tier 2** (feature/behaviour change), **Tier 3** (security, billing, auth, or irreversible data change). |
+| Verifier | An independent agent that tests acceptance criteria on the real artifact and audits the diff without having written it. |
+| Forge | Your Git host — GitHub or OneDev. |
+| Playbook | An ordered procedure for a recurring task (new app, bug fix, feature, refactor). See [Playbooks](/guides/playbooks). |
+| Template | The Copier project template that bootstraps and updates repo gates, linters, and CI (`copier update`). |
 
-The full list is on the [Terms](/reference/terms) page.
+See [Terms](/reference/terms) for the full glossary.
 
 ## Next steps
 
-- [Set up Pi](/start/set-up-pi) or [Set up Claude Code](/start/set-up-claude-code).
-- [Quickstart](/start/quickstart): make your first verified change.
-- [Start your own project](/guides/start-your-own-project): the path from an idea to working software.
-- [Changes](/reference/changes): every pull request merged into the practice, by version.
+- [Set up your agent](/start/set-up) (Antigravity, Pi, or Claude Code)
+- [Quickstart](/start/quickstart)
+- [Start your own project](/guides/start-your-own-project)
+- [Evidence and safety](/explanation/evidence-and-safety)

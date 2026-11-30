@@ -1,0 +1,289 @@
+# The process playbooks: single source of truth for prompt nudges, docs pages, and template project playbooks.
+# rules/working-rules.md stays the authority; steps point at it rather than duplicating it.
+# Every skill named in a core step is bundled in this repository's `skills/` directory so new engineers work
+# out of the box without installing external skill packs. Optional pstack hooks remain supported for Tier 2/3
+# projects that opt into pstack (`pstack_plugin: true`).
+#
+# `scripts/playbooks.py check` verifies structure, `process/skills.toml` parity, bundled & installed skills,
+# `adapters/pi/nudge-rules.json`, and template `.agents/playbooks/`.
+
+[[scenario]]
+id = "new-app"
+guide = "/guides/large-work"
+title = "Start a new app"
+tier = 2
+pstack = "feature"
+triggers = ["new app", "build an app", "start a new project", "new service", "new tool", "from scratch"]
+done_check = "Is the idea clear enough to brief? If not, pressure-test it first (e.g. /grill-me). Then: what does a user do with v1, and what proves it works?"
+why = "The data model, public contract, and module boundaries are the costliest things to change later."
+
+[[scenario.step]]
+do = "Do not dive into code while the idea is vague: pressure-test scope, constraints, and non-goals interactively first (in Antigravity: `/grill-me`)."
+before = "Trace the affected subsystem."
+
+[[scenario.step]]
+do = "Write a 1-page Brief/Plan Artifact (`RequestFeedback: true`, or `docs/brief.md`): goal, non-goals, data/tenant profile, risk tier, PR slices, and concrete acceptance checks — wait for explicit go-ahead."
+
+[[scenario.step]]
+do = "For UI-facing apps, optionally explore visual direction and export a reusable `DESIGN.md` with Google Stitch (`stitch` MCP) or a quick HTML prototype before writing app components."
+
+[[scenario.step]]
+do = "Settle the data model, module boundaries, and public contract."
+after = "`architect` for the shape."
+skill = "house-architecture"
+
+[[scenario.step]]
+do = "Build autonomously slice by slice with the house rules for the project's language (use `/goal` for overnight or multi-PR loops)."
+after = "Delegate code-writing to a subagent"
+skill = "house-python"
+also = ["house-typescript", "house-dotnet", "house-shell"]
+
+[[scenario.step]]
+do = "Add health checks, alerts, background jobs, and OpenTelemetry instrumentation as the service takes shape."
+before = "Verify on the matching surface."
+skill = "house-otel"
+
+[[scenario.step]]
+do = "Set up the delivery pipeline, immutable pins, and short-lived deploy credentials."
+before = "Verify on the matching surface."
+skill = "house-delivery"
+
+[[scenario.step]]
+do = "Verify every Brief acceptance check live with an independent verifier (`invoke_subagent` with `Workspace: \"share\"` in Antigravity, or the verifier role in Herdr) and audit the diff."
+
+[[scenario]]
+id = "new-feature"
+guide = "/guides/build-a-change"
+title = "Add a feature"
+tier = 2
+pstack = "feature"
+triggers = ["new feature", "add a feature", "add support for", "build a feature"]
+done_check = "Is the scope clear enough for a 1-page Brief (run /grill-me first if not)? What can a user do after this, and what live run proves it works?"
+why = "A user-visible feature needs a clear brief, explicit acceptance checks, and independent live verification before merging."
+
+[[scenario.step]]
+do = "When requirements are ambiguous, run `/grill-me` first and inspect callers/tests before designing on top of assumptions."
+after = "Trace the affected subsystem."
+
+[[scenario.step]]
+do = "Write a concise Brief/Plan Artifact (`RequestFeedback: true`) naming risks, non-goals, PR slice(s), and concrete acceptance checks; optionally run Google Stitch (`stitch` MCP) if adding new UI surfaces."
+after = "Trace the affected subsystem."
+
+[[scenario.step]]
+do = "Decide where logic lives: vertical slice, functional core, and boundary validation."
+after = "`architect` for the shape."
+skill = "house-architecture"
+
+[[scenario.step]]
+do = "Build with the house rules for the project's language."
+after = "Delegate code-writing to a subagent"
+skill = "house-python"
+also = ["house-typescript", "house-dotnet", "house-shell"]
+
+[[scenario.step]]
+do = "Test domain rules and the happy path; add failure tests for risks ranked High."
+before = "Verify on the matching surface."
+
+[[scenario.step]]
+do = "Run the real feature end-to-end and have an independent verifier check the diff and live output."
+
+[[scenario]]
+id = "bug-fix"
+guide = "/guides/build-a-change"
+title = "Fix a bug"
+tier = 1
+pstack = "bug-fix"
+triggers = ["fix a bug", "fix the bug", "broken", "regression", "crash", "not working", "doesn't work", "is failing"]
+done_check = "What does the failing case do now, and what should it do?"
+why = "Fixing a symptom hides the root cause and lets the defect return."
+
+[[scenario.step]]
+do = "Reproduce the failure first, then trace it to the first place the system went wrong."
+
+[[scenario.step]]
+do = "When a user hit it or it carries High risk, add one focused regression test that fails before the fix and passes after."
+after = "Stage the commits so the failing repro lands before the fix"
+
+[[scenario.step]]
+do = "Fix the root cause, not just the single input."
+after = "Plan the fix."
+
+[[scenario.step]]
+do = "Run the real failing path again and include the before/after output in the report."
+
+[[scenario]]
+id = "ui-change"
+title = "Change a screen"
+tier = 2
+pstack = "visual-parity"
+triggers = ["redesign", "page looks", "screen looks", "change the screen", "ui layout", "css layout"]
+done_check = "Which design board, Stitch DESIGN.md, or baseline screenshot are we matching, and how will we inspect desktop and mobile renders?"
+why = "Unchecked screens drift from the design and break on mobile or alternate viewports."
+
+[[scenario.step]]
+do = "Locate the target design, Google Stitch `DESIGN.md`, or baseline screenshot; any intentional deviation needs operator sign-off."
+before = "Establish the baseline first"
+
+[[scenario.step]]
+do = "Build the screen using the TypeScript/React house rules."
+after = "Migrate one component at a time."
+skill = "house-typescript"
+
+[[scenario.step]]
+do = "Render the live app headless (for example via `agent-browser`), inspect desktop (1440 px) and mobile (390 px) screenshots, and list any remaining differences."
+after = "Verify each component against its baseline via image diff"
+
+[[scenario]]
+id = "new-function"
+title = "Add a function"
+tier = 1
+triggers = ["new function", "add a function", "add a method", "add a helper", "write a function"]
+done_check = "What does it return on a normal input and on the failure case that matters?"
+why = "A function placed in the wrong layer with the wrong error shape costs more to move than to write."
+
+[[scenario.step]]
+do = "Check where it belongs and how domain types and errors are shaped."
+skill = "house-architecture"
+
+[[scenario.step]]
+do = "Follow the house rules for the language."
+skill = "house-python"
+also = ["house-typescript", "house-dotnet", "house-shell"]
+
+[[scenario.step]]
+do = "Test the domain rule and one happy path, then run it once for real."
+
+[[scenario]]
+id = "refactor"
+guide = "/guides/build-a-change"
+title = "Refactor"
+tier = 1
+pstack = "refactoring"
+triggers = ["refactor", "restructure", "split this file", "clean up the", "simplify the"]
+done_check = "What behaviour must stay identical, and what test pins it?"
+why = "A refactor that silently changes behaviour is an unverified feature change."
+
+[[scenario.step]]
+do = "Pin the current behaviour with a test before moving or rewriting code."
+
+[[scenario.step]]
+do = "Verify the target structure against the house architecture rules."
+after = "Name the target shape."
+skill = "house-architecture"
+
+[[scenario.step]]
+do = "Check callers and run the full affected suite after moving code."
+after = "Pin the behavior contract first."
+
+[[scenario]]
+id = "investigation"
+title = "Understand how something works"
+tier = 1
+pstack = "investigation"
+triggers = ["how does", "why does", "walk me through"]
+done_check = "What decision does this explanation feed?"
+why = "Changing code without tracing how it actually runs leads to symptom patches at the first plausible spot."
+
+[[scenario.step]]
+do = "Trace the live code path, callers, tests, and decision records (in Antigravity: delegate broad surveys to the `research` subagent) and report with exact file:line citations before editing anything."
+after = "Trace the code the question is about."
+
+[[scenario]]
+id = "unattended"
+guide = "/guides/overnight"
+title = "Run unattended or overnight"
+tier = 2
+pstack = "autonomous-run"
+triggers = ["run overnight", "overnight run", "overnight session", "unattended", "while i sleep", "going to bed", "run until done", "autopilot", "leave it running"]
+done_check = "What checkable exit condition stops the run, and what may it do without asking?"
+why = "An unattended run without a concrete exit check and decision log burns hours without producing trustworthy output."
+
+[[scenario.step]]
+do = "State the exit condition, scope boundaries, and what requires operator approval before starting (in Antigravity: use `/goal` or `/schedule`)."
+
+[[scenario.step]]
+do = "For multi-worker terminal builds you want to watch live, run in Herdr panes with `herdr` worker templates and the Operator Inbox mod."
+after = "Pick the wake mechanism"
+skill = "herdr"
+
+[[scenario.step]]
+do = "Take sensible defaults on reversible questions and flag each as `Default taken:`; stop only on irreversible actions or operator-only decisions."
+after = "Mid-run discoveries that support the goal are yours."
+
+[[scenario]]
+id = "delivery"
+title = "Change a pipeline or infrastructure"
+tier = 2
+triggers = ["ci pipeline", "cd pipeline", "ci job", "buildspec", "deploy script", "deploy job", "terraform", "helm", "bicep", "dockerfile", "github workflow"]
+done_check = "What happens on a green run, and how does the release end at the last good state on failure?"
+why = "A release pipeline that cannot recover to the last good state turns one bad deploy into an outage."
+
+[[scenario.step]]
+do = "Pin every template, action, and container image; plan before applying; promote one artefact by digest; use short-lived deploy credentials."
+skill = "house-delivery"
+
+[[scenario.step]]
+do = "Write pipeline scripts to house shell rules and verify with a dry run before applying."
+skill = "house-shell"
+
+[[scenario]]
+id = "correction"
+title = "A mistake got through, or you corrected the agent"
+tier = 1
+triggers = ["that's wrong", "you forgot", "not what i asked", "keeps doing", "you should have"]
+done_check = "What is the highest layer in the quality funnel that can stop this from recurring?"
+why = "Unless a type, lint, test, or guard captures the lesson, the same mistake returns in the next session."
+
+[[scenario.step]]
+do = "Fix the mistake, then harden the highest layer of the quality funnel (codebase -> static analysis -> verification -> prose) and feed systemic gaps back into the house standards."
+skill = "standards-feedback"
+
+[[scenario]]
+id = "resume"
+title = "Resume earlier work or get a briefing"
+tier = 1
+pstack = "session-pickup"
+triggers = ["where did we leave off", "pick up where", "resume work", "resume the", "catch me up", "what did we do", "sitrep", "briefing", "what happened overnight", "morning brief", "status brief"]
+done_check = "Which branch, PR, session, or blocker needs attention, and what is the next concrete step?"
+why = "Starting without reading active sessions, live git state, open PRs, and alerts repeats work or misses blockers."
+
+[[scenario.step]]
+do = "Run the `briefing` skill (`scripts/sitrep-brief.py`, active sessions/conversations, Herdr panes, open PRs, and alerts) before starting."
+before = "Read the project checkpoint first"
+skill = "briefing"
+
+# Optional pstack internal skills (covered by pstack playbooks when pstack is installed).
+[covered]
+"principle-*" = "Standing pstack principles loaded by poteto-mode."
+"architect" = "Optional pstack design skill."
+"arena" = "Optional pstack shape-comparison fan-out (operator-requested only)."
+"swarm" = "Optional pstack fan-out (operator-requested only)."
+"interrogate" = "Optional pstack adversarial panel (operator-requested only)."
+"thermos" = "Optional pstack two-reviewer audit."
+"thermo-nuclear-*" = "Part of thermos."
+"deslop" = "Covered by the template's Duplicate code job and PR review."
+"no-comments" = "Optional pstack cleanup skill."
+"unslop" = "Optional pstack prose filter."
+"technical-writing" = "Optional pstack writing skill."
+"make-pr-easy-to-review" = "Covered by PR preparation."
+"babysit" = "Covered by pstack's Babysit playbook."
+"fix-ci" = "Covered by Babysit."
+"fix-merge-conflicts" = "Covered by Babysit."
+"get-pr-comments" = "Covered by Babysit."
+"statechart" = "Used by optional pstack verification skills."
+"create-verification-skill" = "Optional pstack verification scaffold."
+"create-formal-verification-skill" = "Optional pstack formal verification scaffold."
+"maintain-verification-skill" = "Periodic maintenance."
+"maintain-formal-verification-skill" = "Periodic maintenance."
+"tdd" = "Optional pstack red-green helper."
+"correct" = "Optional pstack correction helper."
+"recall" = "Optional pstack session recall helper."
+
+# Bundled or practice-adjacent standalone skills intentionally outside scenario steps.
+[standalone]
+"practice-help" = "Advises which tier, playbook, and skills fit a task without starting build work."
+"poteto-mode" = "Optional pstack entry point when enabled in a Tier 2/3 template app."
+"poteto-help" = "Help with optional pstack configuration."
+"setup-pstack" = "Configures optional pstack model roles."
+"reflect" = "Post-session retrospective helper."
+"what-did-i-get-done" = "Summarises authored commits."

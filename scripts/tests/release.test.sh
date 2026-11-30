@@ -18,8 +18,14 @@ git init -q --bare "$T/origin.git"
 git init -q -b main "$T/repo"
 cd "$T/repo" || exit 1
 git config user.email t@t && git config user.name t
-git commit -q --allow-empty -m one && one=$(git rev-parse HEAD)
-git commit -q --allow-empty -m two && two=$(git rev-parse HEAD)
+printf 'docs\n' >.mirror-paths
+printf '' >.mirror-binaries
+mkdir docs && echo hi >docs/a.md
+git add -A && git commit -q -m one && one=$(git rev-parse HEAD)
+printf '\211PNG\0\0' >docs/new.png
+git add -A && git commit -q -m two && two=$(git rev-parse HEAD)
+
+export SCRUB_DENYLIST="$T/deny" && echo zzz-never >"$T/deny"
 git remote add origin "$T/origin.git" && git push -q origin main
 export CANARY_DIR="$T/pass"
 mkdir "$CANARY_DIR"
@@ -29,6 +35,9 @@ refused() { ! "$@" >/dev/null 2>&1; }
 check "release refuses a sha with no record (another sha has one)" refused "$DIR/release.sh" --apply v9.0.1 "$two"
 check "no tag was made" test -z "$(git tag)"
 check "release with the record" "$DIR/release.sh" --apply -m msg v9.0.1 "$one" >/dev/null 2>&1
+touch "$CANARY_DIR/$two.pass"
+check "release refuses a tree with a binary its .mirror-binaries lacks" refused "$DIR/release.sh" --apply v9.0.2 "$two"
+check "that tag was not made" test -z "$(git tag -l v9.0.2)"
 check "tag is on origin" git -C "$T/origin.git" rev-parse -q --verify refs/tags/v9.0.1 >/dev/null
 
 # Stub forges: one OneDev canary whose _commit is $COMMIT, one job with a schedule.

@@ -1,6 +1,6 @@
 ---
 name: house-shell
-description: "The house rules for Bash and PowerShell scripts. Use whenever a shell script is involved: writing, fixing or reviewing a .sh, .bash, .ps1 or bin/ script (including reviewing one before it runs on a server, or one that carried on after a command failed); install, deploy, backup, clean-up and migration scripts that delete, rename or move things across repos or hosts; Claude Code hooks; CI steps; a .sh and .ps1 pair; shellcheck, shfmt or PSScriptAnalyzer setup. Covers the strict-mode header, exit codes, dry runs by default, twins in step, temp files and traps, killing by PID, stub tests, lint and format."
+description: "House Bash and PowerShell rules for .sh, .bash, .ps1, bin/, hook, CI, deploy, and cleanup scripts. Covers strict-mode headers, exit codes, dry-run defaults, temp-file traps, PID-only kills, shellcheck/shfmt/PSScriptAnalyzer, and stub tests."
 metadata:
   author: "Komputa"
   version: "0.1"
@@ -24,8 +24,9 @@ do not hand-edit it to meet these rules.
   that names the failing line. Drop `-e` only on purpose, with a comment.
 - Exit 1 through `die()` on an error and 2 with usage on misuse, both to
   stderr. A Claude Code hook never exits 2 for misuse: there, 2 means block.
-- Every exit path names its reason. A silent script and a missing one look the
-  same.
+- Every failure exit names its reason on stderr. Operational and batch CLI
+  scripts print one summary line on success; machine-parsed stdout helpers and
+  hooks keep stdout free of prose.
 
 **Hooks** ([references/hooks.md](references/hooks.md))
 - Judge the folder the command names (`cd X`, `git -C X`) before payload `cwd`.

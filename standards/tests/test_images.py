@@ -55,6 +55,8 @@ def test_the_refresh_moves_only_a_digest_older_than_seven_days_and_names_the_res
     (out / "Program.cs").write_text(CSHARP)
     (out / ".onedev-buildspec.yml").write_text(BUILDSPEC)
     git(out, "add", "-A")
+    git(out, "commit", "-q", "--no-verify", "-m", "seed images")
+    git(out, "push", "-q", "--no-verify", "origin", "main")
 
     done = subprocess.run(
         [str(out / "scripts/update-deps.sh"), "--refresh-only", "--only", "images"],

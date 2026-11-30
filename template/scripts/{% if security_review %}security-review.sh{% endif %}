@@ -122,7 +122,7 @@ run_strix() {
     export STRIX_NO_UPDATE_CHECK=1 LITELLM_LOCAL_MODEL_COST_MAP=True
     export STRIX_TELEMETRY=0 STRIX_IMAGE="$STRIX_SANDBOX" STRIX_LLM="anthropic/$model" LLM_API_KEY="$SECURITY_LLM_KEY" LLM_API_BASE="$SECURITY_LLM_BASE"
     rc=0
-    timeout 3600 uvx --from "strix-agent==$STRIX_VERSION" strix -n -m standard --max-budget "$share" \
+    timeout 3600 uvx --exclude-newer "7 days" --from "strix-agent==$STRIX_VERSION" strix -n -m standard --max-budget "$share" \
       -t "$work/src-strix/$scope" --instruction-file "$work/brief.txt" >"$out/raw/strix.log" 2>&1 || rc=$?
     ((rc == 0 || rc == 2)) # exit 2 means "found something"
   ) || die "strix failed; see $out/raw/strix.log"
@@ -193,7 +193,7 @@ done | jq -sc --arg commit "$commit" '{schema: 1, commit: $commit, tools: (map(.
 # The key must be in nothing that was written.
 # The key goes to grep by file, not as an argument that ps shows.
 if grep -rqF -f <(printf '%s\n' "$SECURITY_LLM_KEY") "$out"; then
-  rm -f "$out/findings.json" "$out/raw/cloudflare/findings.json" "$out/raw/strix/vulnerabilities.json"
+  rm -rf "$out/findings.json" "$out/raw"
   die "the LLM key was found in the output; $out must not be kept or shared"
 fi
 printf 'security-review: %s findings in %s/findings.json\n' "$(jq '.findings | length' "$out/findings.json")" "$out"

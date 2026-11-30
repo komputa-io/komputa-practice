@@ -1,0 +1,9 @@
+{
+  "name": "komputa-practice",
+  "author": {
+    "name": "Komputa",
+    "url": "https://komputa.io"
+  },
+  "homepage": "https://docs.komputa.io",
+  "repository": "https://github.com/komputa-io/komputa-practice"
+}

@@ -1,0 +1,73 @@
+# What each skill named in `process/playbooks.toml` provides.
+# Source of the Skills by role reference page (/reference/playbook-skills).
+# `scripts/playbooks.py check` enforces exact 1:1 parity between steps in `process/playbooks.toml` and entries here.
+
+[skill.house-architecture]
+role = "Architect"
+value = "A structure that keeps the next change small: clear vertical slices, functional core, explicit error boundaries, and tenant isolation."
+how = "Applies the house rules for vertical slices, functional core, pragmatic DDD, CQRS, module boundaries, naming, and versioning so costly contracts are settled before code."
+when = "Starting a new app, adding a feature or function, refactoring, or deciding where logic belongs."
+example = "Where should the discount calculation live, and how should out-of-range inputs return errors?"
+
+[skill.house-python]
+role = "Developer"
+value = "Python code that follows the house rules, reducing review churn and runtime surprises."
+how = "Guides outcome unions with match, frozen dataclasses, Protocol seams with hand-written fakes, structured concurrency with deadlines, SQLAlchemy 2.0, pytest, and uv with a 7-day release cooldown."
+when = "Writing, changing, or reviewing Python code, FastAPI/FastMCP services, SQLAlchemy models, or pyproject.toml."
+example = "Add a function that parses the invoice CSV following the house Python rules."
+
+[skill.house-typescript]
+role = "Developer"
+value = "TypeScript, React, and Next.js code that validates at boundaries and stays maintainable."
+how = "Guides openapi-fetch and zod at API boundaries, a single Result and ApiError shape, branded types, React 19 patterns, MSW/vitest/Playwright tests, and 7-day package cooldown."
+when = "Writing, changing, or reviewing TypeScript, React components, Next.js pages, or frontend tests."
+example = "Build the billing settings screen following the house TypeScript rules."
+
+[skill.house-dotnet]
+role = "Developer"
+value = "C# and .NET code using consistent slices, typed results, and house analyzers."
+how = "Guides ASP.NET Core minimal APIs with ErrorOr and TypedResults, Vogen value objects, Scrutor decorators, EF Core with named query filters, TUnit + Testcontainers, and central package management."
+when = "Writing, changing, or reviewing C# or .NET services, libraries, or solution configuration."
+example = "Add a minimal API endpoint that returns the invoice total following the house .NET rules."
+
+[skill.house-shell]
+role = "DevOps"
+value = "Bash and PowerShell scripts that fail fast, default to dry-run on mutations, and clean up safely."
+how = "Enforces strict mode (`set -Eeuo pipefail`, `inherit_errexit`, `ERR` trap), clear exit codes, dry-run defaults, temp-file traps, PID-scoped cleanup, stub tests, and shellcheck/shfmt formatting."
+when = "Writing, fixing, or reviewing any shell script, install/deploy automation, hook, or CI step."
+example = "Write a database backup script following the house shell rules."
+
+[skill.house-delivery]
+role = "DevOps"
+value = "CI/CD pipelines and infrastructure releases that fail safely back to the last known good state."
+how = "Enforces immutable pins on actions/images/templates, plan-before-apply, single artefact promoted by digest, short-lived deploy credentials, isolated runners, and tracked security scans."
+when = "Writing or changing CI/CD workflows, OneDev buildspecs, Terraform/OpenTofu/Helm/Bicep, or deploy jobs."
+example = "Add a staging deploy job to the pipeline following the house delivery rules."
+
+[skill.house-otel]
+role = "DevOps"
+value = "Observable services and background jobs that surface failures instead of dying silently."
+how = "Guides failure classes and retry ownership, deadlines, idempotent writes, durability levels, use-case spans/histograms via OpenTelemetry, and `/alive` + `/health` probes."
+when = "Adding or changing background jobs, upstream/LLM API calls, alerts, health checks, or OpenTelemetry instrumentation."
+example = "Add a nightly invoice sync job with idempotent writes, deadlines, and an alert if it misses a run."
+
+[skill.herdr]
+role = "Any role"
+value = "Multi-worker terminal builds you can watch live in panes with structured role templates."
+how = "Launches, monitors, and collects reports from `hc` workers (`owner`, `implementer`, `fixer`, `reviewer`) inside Herdr panes."
+when = "Running long multi-PR terminal builds or milestones you want to supervise visually."
+example = "Run the next pull request as a Herdr owner worker and watch for its report."
+
+[skill.standards-feedback]
+role = "Any role"
+value = "Turns recurring review findings into permanent improvements to the house rules, skills, or Copier template."
+how = "Classifies each finding into repo fix, house skill update, or template guard so the same review comment stops recurring across projects."
+when = "After a PR review or milestone when a finding reveals a gap in the shared framework."
+example = "Feed this review finding back into the house standards."
+
+[skill.briefing]
+role = "Any role"
+value = "A fast, read-only operator briefing across active agent sessions, Herdr panes, commits, open PRs, and alerts."
+how = "Runs `scripts/sitrep-brief.py`, inspects recent Antigravity conversations/transcripts and Herdr panes, peeks at alerts without advancing watermarks, and puts blockers and operator decisions first."
+when = "Starting work, returning after an away or overnight run, or asking for a sitrep or catch-up at any time of day."
+example = "Give me a briefing on what happened overnight and what needs my attention."

@@ -1,18 +1,15 @@
 ---
 title: Explanation
-description: Why the practice works the way it does.
+description: Why Komputa Practice works the way it does — architecture, roles, safety evidence, the quality funnel, program lifecycle, and AI code weaknesses.
 ---
 
-These pages explain the ideas behind the practice. Read them in this order.
+These pages explain the engineering principles and evidence behind Komputa Practice. Read them in order:
 
-1. [How it fits](/explanation/how-it-fits): the three places the practice lives, and how a rule changes.
-2. [The six roles](/explanation/roles): who does each job, and what each hands on.
-3. [Evidence and safety](/explanation/evidence-and-safety): what was measured, where your code goes, and what a bad merge costs.
-4. [The quality funnel](/explanation/quality-funnel): catch each mistake as high as you can.
-5. [The life of a program](/explanation/life-of-a-program): one program from the plan to the hand over.
-6. [Model selection](/explanation/model-selection): how each worker's model is chosen.
-7. [Context economics](/explanation/context-economics): where the tokens go.
-8. [The watcher](/explanation/the-watcher): how one timer keeps a long session going while nobody watches it.
-9. [Sitrep Live](/explanation/sitrep-live): the dashboard the workers report to, and where its docs live.
-10. [Running services](/explanation/running-services): every service on the workstation runs the release export.
-11. [Common AI code generation weaknesses](/explanation/ai-code-generation-weaknesses): the known failures of AI-written code, and which defence holds each.
+1. [How it fits](/explanation/how-it-fits): the three ownership layers (practice, project repo, operator environment) and how lessons become checks.
+2. [The six roles](/explanation/roles): how delivery separates concerns and why an independent verifier checks every user-facing change.
+3. [Evidence and safety](/explanation/evidence-and-safety): empirical benchmarks, data boundaries, deterministic guards, rollback guarantees, and pilot methodology.
+4. [The quality funnel](/explanation/quality-funnel): why every mistake is pushed to the highest layer that can hold it.
+5. [The life of a program](/explanation/life-of-a-program): one program from scoping to merge and handover.
+6. [Model selection](/explanation/model-selection): how each role's model is chosen and when a task moves up.
+7. [Context economics](/explanation/context-economics): where token spend goes and why short slices and reactive waits matter.
+8. [Common AI code generation weaknesses](/explanation/ai-code-generation-weaknesses): known failure modes of AI-written code mapped to our concrete defences and open gaps.

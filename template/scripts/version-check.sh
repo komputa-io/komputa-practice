@@ -54,7 +54,7 @@ while IFS= read -r -d '' f; do
   case "${f##*/}" in
     pyproject.toml) v=$(toml_version "$f" project) ;;
     Cargo.toml) v=$(toml_version "$f" package workspace.package) ;;
-    package.json) v=$(sed -n -E 's/^(  |\t)"version"[[:space:]]*:[[:space:]]*"([^"]*)".*/\2/p' "$f" | head -n 1) ;;
+    package.json) v=$(sed -n -E 's/^[[:space:]]+"version"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' "$f" | head -n 1) ;;
     VERSION) v=$(head -n 1 "$f" | tr -d '[:space:]') ;;
     Directory.Build.props | *.csproj) v=$(sed -n -E 's/.*<Version>[[:space:]]*([^<[:space:]]*)[[:space:]]*<\/Version>.*/\1/p' "$f" | head -n 1) ;;
     *.py)
@@ -66,12 +66,6 @@ while IFS= read -r -d '' f; do
   esac
   [[ -z "$v" ]] || decl+=("$f"$'\t'"$v")
 done < <(git ls-files -z -- '*.py' '*pyproject.toml' '*Cargo.toml' '*package.json' '*VERSION' '*Directory.Build.props' '*.csproj' "${not_own[@]}" "$@")
-
-if ((print)); then
-  ((${#decl[@]} > 0)) || exit 1
-  printf '%s\n' "${decl[0]#*$'\t'}"
-  exit 0
-fi
 
 for l in "${literal[@]}"; do
   f=${l%%$'\t'*}
@@ -101,5 +95,9 @@ fi
 if ((${#fail[@]} > 0)); then
   for m in "${fail[@]}"; do printf 'version-check: %s\n' "$m" >&2; done
   exit 1
+fi
+if ((print)); then
+  printf '%s\n' "$first"
+  exit 0
 fi
 printf 'version-check: %s (%d declaration(s))\n' "$first" "${#decl[@]}"

@@ -1,39 +1,41 @@
 ---
 title: The life of a program
-description: One program from the plan to the hand over, in one session, and the check at each step.
+description: One program from scoping and planning to independent verification, merge, and clean handover.
+sidebar:
+  order: 5
 ---
 
-A program is a set of pull requests that one Claude Code session drives. The session plans, builds, verifies and merges one pull request at a time. For a change that a user sees, a verifier subagent checks the work, because the session that wrote it does not.
+A **program** is a planned sequence of pull requests driven by one lead session (Antigravity, Pi, or Claude Code). The session plans, builds, verifies, and merges one slice at a time. Whenever a change alters user-visible behaviour (Tier 2 or Tier 3), an independent verifier agent checks the live artifact and audits the diff so the author never grades its own work.
 
 <img class="figure-light" src="/figures/life-of-a-program.png" alt="The life of a program: plan, build, verify, merge, hand over. Each step names the rule or check that holds it. Verify and merge are where something other than the author checks the work.">
 <img class="figure-dark" src="/figures/life-of-a-program-dark.png" alt="The life of a program: plan, build, verify, merge, hand over. Each step names the rule or check that holds it. Verify and merge are where something other than the author checks the work.">
 
-## The steps
+## The five steps
 
 | Step | What happens | What holds it |
 |---|---|---|
-| 1. Plan | The session puts each pull request in a tier and states the size before the operator's go. | The tier table in the [rules](/reference/rules). |
-| 2. Build | The session builds one pull request on its own branch. It writes the tests that the risks need and runs the gate. | "Tests follow risk" in the rules, the [gates](/reference/gates) and `scripts/gate.sh`. |
-| 3. Verify | Tier 1: the session runs the real behaviour once. Tier 2 and up: a verifier subagent runs the acceptance checks on the real artifact and reads the diff. A finding counts only when a run shows it. | The tier table. |
-| 4. Merge | The session merges when every check passed at the head commit, deletes the branch and deploys, unless the operator said not to in this session. | Branch protection on the checks at the head commit. |
-| 5. Hand over | When the context nears 250k tokens, the session writes a handoff file. A fresh session starts from it, not from the old conversation. | The [watcher](/explanation/the-watcher) asks for the handoff when nobody watches, and starts the fresh session. |
+| 1. Shape & Plan | For vague ideas or Tier 2/3 work, the session challenges scope (`/grill-me`), writes a 1-page Brief/Plan Artifact (`RequestFeedback: true`) with tier, risks, slices, and concrete acceptance checks, and optionally locks a Google Stitch `DESIGN.md` before editing code. | Shaping gate and tier rules in [The rules](/reference/rules). |
+| 2. Build | The session works on a feature branch, writes risk-proportionate tests, and runs the repo gate until green. | PreToolUse [guards](/reference/guards), `.githooks/pre-commit`, and `scripts/gate.sh`. |
+| 3. Verify | Tier 1: the session proves the live behaviour directly. Tier 2+: a separate verifier subagent runs acceptance checks on the real artifact and reads the diff. Findings count only with concrete command output. | Independent verifier rule and [Enforcement matrix](/reference/enforcement). |
+| 4. Merge | Merges once all required CI checks pass on the exact head commit, deletes the branch, and deploys if configured (unless repo policy or operator holds merges/deploys). | Forge branch protection and merge-commit policy. |
+| 5. Hand over | Near the context budget (~250k tokens), the session writes a concise handoff and starts fresh rather than dragging bloated context forward. | Context budget reminder and optional `watcher/practice-watch` ([Overnight & unattended runs](/guides/overnight)). |
 
-Steps 2 to 4 repeat for each pull request. The next one starts from the merged result, so each review stays small.
+Steps 2–4 repeat slice by slice. Each subsequent pull request starts from merged `main`, keeping diffs small and reviewable.
 
-## When a worker runs in a pane
+## Running parallel workers in visible panes (optional)
 
-Sometimes you want to watch a long build, or run it beside other work. Then the session becomes a lead and starts a worker with [herdr](/reference/skills). The steps change in three places:
+For long builds or multi-stream work you want to watch live, a lead session can delegate isolated slices to `hc` workers via the [`herdr`](/reference/skills) skill (or Antigravity native subagents for in-session fan-out):
 
-- **Brief.** The lead writes the goal, the branch, the risks and the report contract to `.audit/<task>.brief.md`. One brief holds about two deliverables.
-- **Build and report.** The worker builds in its own worktree, then writes a report file and sends the lead one short message. The lead reads the report and checks it against the repo before it merges.
-- **Finish.** The lead closes the worker's pane after the final report. A lead that hands over ends only after its workers end.
+- **Brief:** The lead writes scope, branch, risks, and report contract to `.audit/<task>.brief.md`, sized to ~2 deliverables so the worker stays under ~200k tokens.
+- **Isolated execution:** The worker develops in its own git worktree, writes its report, and sends one short completion message via `report-to`.
+- **Clean shutdown:** The lead verifies the report against the real repo before merging and closes finished worker panes cleanly.
 
-The lead rules in [Lead rules](/reference/lead-rules) hold these steps.
+See [Lead-only rules](/reference/lead-rules) and [Operator Inbox](/guides/operator-inbox) for multi-worker operations.
 
-## The limits that keep it cheap
+## Context limits that keep delivery fast and economical
 
-- A session hands over near 250k tokens.
-- A worker's brief holds about two deliverables, so the worker finishes under about 200k tokens.
-- A worker whose context passes 300k tokens finishes its unit and reports `PARTIAL`.
+- Lead sessions hand over near ~250k tokens.
+- Worker briefs target ~2 deliverables to finish under ~200k tokens.
+- Workers hitting 300k tokens finish their current atomic unit and report `PARTIAL` cleanly.
 
-[Context economics](/explanation/context-economics) has the numbers behind these limits.
+See [Context economics](/explanation/context-economics) for the empirical data behind these thresholds.

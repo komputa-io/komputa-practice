@@ -87,4 +87,13 @@ git rm -q -f rules/img.bin && git commit -q -m nobin && git tag -d v1.5.0 >/dev/
 
 check "Low: a deploy key with no known_hosts file is refused" refused env MIRROR_DEPLOY_KEY=x "${pm[@]}" "$T/mirror.git"
 
+# Gitlinks (submodules, mode 160000) under an allowed path must be refused and not pushed.
+git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),rules/sub"
+git commit -q -m gitlink && git tag v1.6.0
+check "a gitlink under an allowed path is refused" refused "${pm[@]}" "$T/mirror.git"
+check "gitlink tag is not pushed" lacks v1.6.0
+git rm -q --cached rules/sub && git commit -q -m nogitlink && git tag -d v1.6.0 >/dev/null
+
+check "a missing option value is refused cleanly" refused "$DIR/publish-mirror.sh" --paths
+
 exit "$FAIL"

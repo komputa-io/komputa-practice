@@ -4,9 +4,12 @@ line-length = 100
 extend-exclude = [
     "*.md",
     # This repo's own: template/ holds Jinja sources, not real Python;
-    # tests/test_template.py renders and checks them.
+    # tests/ renders and checks them.
     "template/",
 ]
 
 [lint]
-select = ["F", "E9", "B", "W291", "BLE001", "RUF100", "RUF006", "G", "DTZ", "PLR0915", "S113", "TID251", "ASYNC"]
+select = ["F", "E9", "B", "W291", "BLE001", "RUF100", "RUF006", "G", "DTZ", "PLR0915", "C901", "S113", "TID251", "ASYNC"]
+
+[lint.mccabe]
+max-complexity = 15

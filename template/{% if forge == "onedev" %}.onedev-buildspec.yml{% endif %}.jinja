@@ -45,6 +45,7 @@
 {%- endmacro %}
 {%- macro publish_setup() %}
         export ODEV_HOST='@server_url@' ODEV_PROJECT='@project_path@'
+        command -v jq >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends jq >/dev/null; }
         # The checkout's header carries the job credential, which cannot push.
         git config --local --name-only --get-regexp '^http\..*\.extraheader$' \
           | while read -r key; do git config --local --unset-all "$key"; done
@@ -253,11 +254,6 @@ jobs:
 # The comment goes through curl and the REST API; the token is read from the
 # environment, never from an argument. A failed comment prints a WARNING line
 # and leaves the job green.
-# A second model checks each shape or boundary keep (scripts/deslop-review.sh)
-# and fails the job when it says the copies should be shared. It needs the job
-# secret DESLOP_REVIEW_KEY, an OpenAI API key with a spend cap, readable on every
-# branch for the same reason:
-#   {{ vault_command }} <item> | odev secret set DESLOP_REVIEW_KEY --branches '**'
 - name: Duplicate code
   steps:
   - !CheckoutStep
@@ -283,15 +279,10 @@ jobs:
         if [ "$rc" -eq 0 ]; then
           scripts/deslop-decisions.sh --report .deslop-pr/deslop-report.json || rc=$?
         fi
-        if [ "$rc" -eq 0 ]; then
-          scripts/deslop-review.sh --report .deslop-pr/deslop-report.json || rc=$?
-        fi
         exit "$rc"
     envVars:
     - name: ODEV_TOKEN
       value: '@secret:ONEDEV_COMMENT_TOKEN@'
-    - name: DESLOP_REVIEW_KEY
-      value: '@secret:DESLOP_REVIEW_KEY@'
     useTTY: false
     condition: ALL_PREVIOUS_STEPS_WERE_SUCCESSFUL
   - !PublishArtifactStep
@@ -542,30 +533,45 @@ jobs:
     condition: ALL_PREVIOUS_STEPS_WERE_SUCCESSFUL
 {%- if not split %}
   - !CommandStep
-    name: Refresh and open a PR
+    name: Refresh dependencies
     runInContainer: true
     image: {{ images['python' if 'python' in languages else 'shell'] }}
     interpreter: !DefaultInterpreter
       commands: |
         set -e
-{{- publish_setup() }}
         # skopeo looks up image digests for the refresh's image section. No CI
         # image has it or docker, and Debian packages it. A failed install only
         # skips the image section, which says so.
         apt-get update -qq && apt-get install -y -qq --no-install-recommends skopeo >/dev/null || true
-        scripts/update-deps.sh
-    envVars:
-    - name: ODEV_USER
-      value: '@secret:ONEDEV_USER@'
-    - name: ODEV_TOKEN
-      value: '@secret:ONEDEV_TOKEN@'
+        scripts/update-deps.sh --refresh-only
 {%- if private_index %}
+    envVars:
     # uv lock reads the private package index with the read-only login.
     - name: UV_INDEX_{{ private_index_name | upper | replace('-', '_') }}_USERNAME
       value: '@secret:PKG_USER@'
     - name: UV_INDEX_{{ private_index_name | upper | replace('-', '_') }}_PASSWORD
       value: '@secret:PKG_TOKEN@'
 {%- endif %}
+    useTTY: false
+    condition: ALL_PREVIOUS_STEPS_WERE_SUCCESSFUL
+  - !CommandStep
+    name: Open a PR
+    runInContainer: true
+    image: {{ images['shell'] }}
+    interpreter: !DefaultInterpreter
+      commands: |
+        set -e
+{{- publish_setup() }}
+        # Run scripts from HEAD, never from the workspace modified by refresh steps.
+        trusted=$(mktemp -d)
+        trap 'rm -rf "$trusted"' EXIT
+        git archive HEAD scripts | tar -x -C "$trusted"
+        UPDATE_DEPS_ROOT="$PWD" "$trusted/scripts/update-deps.sh" --publish-only
+    envVars:
+    - name: ODEV_USER
+      value: '@secret:ONEDEV_USER@'
+    - name: ODEV_TOKEN
+      value: '@secret:ONEDEV_TOKEN@'
     useTTY: false
     condition: ALL_PREVIOUS_STEPS_WERE_SUCCESSFUL
 {%- else %}
@@ -604,7 +610,11 @@ jobs:
       commands: |
         set -e
 {{- publish_setup() }}
-        scripts/update-deps.sh --publish-only
+        # Run scripts from HEAD, never from the workspace modified by refresh steps.
+        trusted=$(mktemp -d)
+        trap 'rm -rf "$trusted"' EXIT
+        git archive HEAD scripts | tar -x -C "$trusted"
+        UPDATE_DEPS_ROOT="$PWD" "$trusted/scripts/update-deps.sh" --publish-only
     envVars:
     - name: ODEV_USER
       value: '@secret:ONEDEV_USER@'

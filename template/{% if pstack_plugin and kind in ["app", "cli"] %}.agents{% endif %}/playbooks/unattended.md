@@ -1,17 +1,14 @@
 ---
 extends: [autonomous-run]
-when: "Run unattended or overnight: A run with no checkable end and no log moves for hours and finishes nothing you can trust."
+when: "Run unattended or overnight: An unattended run without a concrete exit check and decision log burns hours without producing trustworthy output."
 ---
 
 ### Run unattended or overnight, with the house steps
 
 Generated from `process/playbooks.toml` in komputa-practice. Do not edit it: change that file.
 
-- **Before** "State the exit condition as a checkable predicate"
-  For large or cross-cutting work, design one auditable run first. Skill: `figure-it-out`.
-
 - **After** "Pick the wake mechanism"
-  Run it in a Herdr pane and put the session on the watch, so it is nudged when idle and handed over when its context grows. Skill: `herdr`.
+  For multi-worker terminal builds you want to watch live, run in Herdr panes with `herdr` worker templates and the Operator Inbox mod. Skill: `herdr`.
 
 - **After** "Mid-run discoveries that support the goal are yours."
-  Take the default on a reversible question and report it as `Default taken:`; stop only for an irreversible step or a call only you can make.
+  Take sensible defaults on reversible questions and flag each as `Default taken:`; stop only on irreversible actions or operator-only decisions.

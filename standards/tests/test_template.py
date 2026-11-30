@@ -81,6 +81,7 @@ BUNDLE_FILES = {
 }
 
 COMMON_FILES = [
+    "AGENTS.md",
     "CLAUDE.md",
     "CONTEXT.md",
     "README.md",
@@ -96,7 +97,6 @@ COMMON_FILES = [
     "scripts/deslop-pr.sh",
     "scripts/deslop-comment.sh",
     "scripts/deslop-decisions.sh",
-    "scripts/deslop-review.sh",
     "scripts/deslop-gate.jq",
     "scripts/deslop-issues.sh",
     "scripts/deslop.pin",
@@ -195,7 +195,6 @@ def test_rendered_scripts_pass_shellcheck_and_shfmt(tmp_path, name):
         out / "scripts/deslop-pr.sh",
         out / "scripts/deslop-comment.sh",
         out / "scripts/deslop-decisions.sh",
-        out / "scripts/deslop-review.sh",
         out / "scripts/deslop-issues.sh",
         out / "scripts/trufflehog-scan.sh",
         out / "scripts/trufflehog-issues.sh",
@@ -264,7 +263,7 @@ def test_adrs_can_live_outside_a_published_docs_folder(tmp_path):
     out = render(tmp_path / "p", ["python"], adr_dir="design/adr")
     assert (out / "design/adr/README.md").is_file()
     assert not (out / "docs").exists()
-    assert "`design/adr/`" in (out / "CLAUDE.md").read_text()
+    assert "`design/adr/`" in (out / "AGENTS.md").read_text()
 
 
 def test_the_spec_reads_secrets_only_when_a_step_runs(tmp_path):
@@ -377,8 +376,11 @@ def test_a_new_typescript_project_gets_a_package_json_that_matches_its_version(t
     out = render(tmp_path / "p", ["typescript"], nextjs=True, project_name="demo")
     pkg = json.loads((out / "package.json").read_text())
     assert pkg["name"] == "demo" and pkg["scripts"]["test"] and pkg["scripts"]["build"]
-    assert pkg["version"] == (out / "VERSION").read_text().strip()
+    assert pkg["version"] == "0.1.0"
+    assert not (out / "VERSION").exists()
     assert "next" in pkg["dependencies"] and "typescript-eslint" in pkg["devDependencies"]
+    assert "@types/react-dom" in pkg["devDependencies"]
+    assert json.loads((out / "tsconfig.json").read_text())["compilerOptions"]["jsx"] == "preserve"
     assert ".copier-answers.yml" in (out / ".prettierignore").read_text()
 
 
@@ -842,16 +844,25 @@ def test_a_failing_extension_fails_the_gate(tmp_path):
 
 def test_an_older_repo_gets_the_pointer_to_the_gate_instructions_once(tmp_path):
     out = render(tmp_path / "p", ["shell"])
-    assert "Read `scripts/gate.md` first" in (out / "CLAUDE.md").read_text()
+    assert "Read `scripts/gate.md` first" in (out / "AGENTS.md").read_text()
+    assert (out / "CLAUDE.md").read_text().strip() == "@AGENTS.md"
     assert "| `scripts/gate.sh --full` |" in (out / "scripts/gate.md").read_text()
-    # An older repo: its own CLAUDE.md, seeded before the template had the file.
+    # An older repo: its own AGENTS.md without the pointer.
     mine = "# mine\n\nMy own text.\n"
-    (out / "CLAUDE.md").write_text(mine)
+    (out / "AGENTS.md").write_text(mine)
     render(out, ["shell"])
-    text = (out / "CLAUDE.md").read_text()
+    text = (out / "AGENTS.md").read_text()
     assert text.startswith(mine) and text.count("Read `scripts/gate.md` first") == 1
     render(out, ["shell"])
-    assert (out / "CLAUDE.md").read_text() == text
+    assert (out / "AGENTS.md").read_text() == text
+    # A legacy repo with only CLAUDE.md (no AGENTS.md) gets the pointer there once.
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / "CLAUDE.md").write_text(mine)
+    (legacy / "AGENTS.md").write_text(mine)
+    (legacy / "AGENTS.md").unlink()
+    render(legacy, ["shell"])
+    assert "Read `scripts/gate.md` first" in (legacy / "AGENTS.md").read_text()
 
 
 def test_no_extension_means_nothing_extra_to_run(tmp_path):
@@ -1595,8 +1606,8 @@ def test_a_github_repo_gets_the_github_files_and_no_onedev_ones(tmp_path):
         assert (out / f).is_file(), f
     for f in FORGE_FILES["onedev"]:
         assert not (out / f).exists(), f
-    assert "`gh`" in (out / "CLAUDE.md").read_text()
-    assert "odev" not in (out / "CLAUDE.md").read_text()
+    assert "`gh`" in (out / "AGENTS.md").read_text()
+    assert "odev" not in (out / "AGENTS.md").read_text()
     script = str(out / "scripts/forge/github.sh")
     subprocess.run(["shellcheck", "--rcfile", str(out / ".shellcheckrc"), script], check=True)
     subprocess.run(["shfmt", "-d", "-i", "2", "-ci", "-bn", script], check=True)
@@ -1669,9 +1680,15 @@ def _merge_set(log: Path) -> bool:
     ("changed", "merges"),
     [
         ({"uv.lock": "x\n"}, True),
-        ({"uv.lock": "x\n", "web/package.json": "{}\n", "web/package-lock.json": "{}\n"}, True),
-        ({"scripts/deslop.pin": "version=9\n", ".config/dotnet-tools.json": "{}\n"}, True),
+        (
+            {"uv.lock": "x\n", "web/package-lock.json": "{}\n", "api/packages.lock.json": "{}\n"},
+            True,
+        ),
+        ({"scripts/trivy.pin": "version=9\n"}, True),
+        ({".config/dotnet-tools.json": "{}\n"}, False),
         ({"ci.yml": f"image: a:1@@{DIGEST2}\n"}, True),
+        ({"uv.lock": "x\n", "web/package.json": "{}\n", "web/package-lock.json": "{}\n"}, False),
+        ({"scripts/deslop.pin": "version=9\n"}, False),
         ({"uv.lock": "x\n", "src/app.py": "print()\n"}, False),
         ({"README.md": "refreshed\n"}, False),
         ({"ci.yml": f"image: a:2@@{DIGEST2}\n"}, False),
@@ -1772,8 +1789,12 @@ def test_onedev_merges_a_green_dependency_pr_only_while_ci_passed_on_its_current
         "JobRunOnPullRequest" in (log / "body.job-runs").read_text() if main_moved else False
     )
     if main_moved:  # its merge needs every job that ran on the PR, not only CI
-        started = (log / "body.job-runs").read_text()
-        assert '"jobName": "CI"' in started and '"jobName": "Duplicate code"' in started
+        started = [
+            json.loads(line)["jobName"]
+            for line in (log / "body.job-runs").read_text().splitlines()
+            if line.strip()
+        ]
+        assert "CI" in started and "Duplicate code" in started
 
 
 def test_onedev_merge_job_passes_when_no_update_branch_exists(tmp_path):
@@ -2361,80 +2382,6 @@ def test_only_a_copy_in_production_code_needs_a_decision(tmp_path, kind, path, h
     assert done.returncode == (3 if held else 0), done.stderr
 
 
-STUB_REVIEW_CURL = r"""#!/usr/bin/env bash
-# The review API: logs argv and the request body, answers $ANSWER or fails with $CURL_RC.
-echo "curl $*" >>"$STUB_LOG"
-cat >>"$STUB_LOG"
-[[ -z "${CURL_RC:-}" ]] || exit "$CURL_RC"
-printf '%s' "$ANSWER"
-"""
-
-
-def _verdict(verdict: str) -> str:
-    content = json.dumps({"verdict": verdict, "why": f"the model says {verdict}"})
-    return json.dumps({"choices": [{"message": {"content": content}}]})
-
-
-@pytest.mark.parametrize(
-    ("keep", "env", "code", "called", "says"),
-    [
-        (
-            "shape two tables of columns",
-            {"ANSWER": _verdict("keep")},
-            0,
-            True,
-            "keep  c1a2 (shape)",
-        ),
-        ("boundary api and worker", {"ANSWER": _verdict("share")}, 3, True, "the model says share"),
-        (
-            "issue:#12 share the parser",
-            {"ANSWER": _verdict("share")},
-            0,
-            False,
-            "no shape or boundary",
-        ),
-        (
-            "shape two tables",
-            {"ANSWER": _verdict("keep"), "DESLOP_REVIEW_KEY": ""},
-            0,
-            False,
-            "WARNING",
-        ),
-        ("shape two tables", {"CURL_RC": "22"}, 1, True, "re-run the job"),
-        ("shape two tables", {"ANSWER": '{"choices": []}'}, 1, True, "re-run the job"),
-        ("shape two tables", {"ANSWER": _verdict("")}, 1, True, "re-run the job"),
-    ],
-)
-def test_a_second_model_checks_each_shape_or_boundary_keep(tmp_path, keep, env, code, called, says):
-    stub = tmp_path / "stub"
-    stub.mkdir()
-    (stub / "curl").write_text(STUB_REVIEW_CURL)
-    (stub / "curl").chmod(0o755)
-    (tmp_path / "new.ts").write_text("const a = 1;\n" * 9)
-    (tmp_path / ".deslop-decisions").write_text(f"c1a2 keep {keep}\n")
-    log = tmp_path / "curl.log"
-    done = subprocess.run(
-        [str(deslop_scripts() / "deslop-review.sh"), "--report", str(_report(tmp_path, [CLUSTER]))],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        env={
-            **os.environ,
-            "PATH": f"{stub}:{os.environ['PATH']}",
-            "STUB_LOG": str(log),
-            "DESLOP_REVIEW_KEY": "s3cret-key",
-            **env,
-        },
-    )
-    text = log.read_text() if log.exists() else ""
-    assert done.returncode == code, done.stderr
-    assert says in done.stdout + done.stderr
-    assert log.exists() == called
-    assert "s3cret-key" not in done.stdout + done.stderr + text
-    if called:
-        assert '"model": "gpt-5.4-mini-2026-03-17"' in text and "const a = 1;" in text
-
-
 def _deslop_release(tmp_path: Path, exit_code: int) -> dict[str, str]:
     """A fake release tarball, a pin for it, and the env that points the script at both."""
     pkg = tmp_path / "pkg/deslop-0.40.1-linux-x64"
@@ -2513,11 +2460,11 @@ def test_ci_runs_the_deslop_check_on_pull_requests_with_the_pinned_release(tmp_p
         and "--fail-over 10" in ci
         and "scripts/deslop-comment.sh" in ci
         and "scripts/deslop-decisions.sh --report .deslop-pr/deslop-report.json" in ci
-        and "scripts/deslop-review.sh --report .deslop-pr/deslop-report.json" in ci
+        and "scripts/deslop-review.sh" not in ci
     )
     pin = (out / "scripts/deslop.pin").read_text()
     assert pin == (deslop_scripts() / "deslop.pin").read_text()
-    assert "version=0.42.0\n" in pin and "sha256=a06b7f63" in pin and "min_age_days=0\n" in pin
+    assert "version=0.42.0\n" in pin and "sha256=a06b7f63" in pin and "min_age_days=7\n" in pin
     if forge == "github":
         jobs = yaml.safe_load(ci)["jobs"]
         assert jobs["deslop"]["permissions"]["pull-requests"] == "write"
@@ -2591,7 +2538,7 @@ def _deslop_refresh(
     """update-deps' Deslop section against a stub release v0.42.1, published then."""
     out = render(tmp_path / "p", ["shell"], forge="github")
     pin = out / "scripts/deslop.pin"
-    text = pin.read_text().replace("min_age_days=0\n", "")
+    text = re.sub(r"^min_age_days=.*\n", "", pin.read_text(), flags=re.MULTILINE)
     pin.write_text(text + (f"min_age_days={pin_age}\n" if pin_age is not None else ""))
     stub = tmp_path / "stub"
     stub.mkdir()
@@ -2901,10 +2848,10 @@ def test_an_app_or_cli_turns_pstack_on_scoped_by_tier(tmp_path, kind, plugin, se
     out = render(tmp_path / "p", ["shell"], kind=kind, pstack_plugin=plugin)
     settings, mandate = out / ".claude/settings.json", out / ".claude/pstack-mandate.md"
     assert settings.exists() is seeded and mandate.exists() is seeded
-    claude_md = (out / "CLAUDE.md").read_text()
-    # CLAUDE.md imports the mandate, so Claude Code and the Pi adapter both load it; no hook is left.
-    assert ("\n@.claude/pstack-mandate.md\n" in claude_md) is seeded
-    assert "\n\n\n" not in claude_md
+    agents_md = (out / "AGENTS.md").read_text()
+    # AGENTS.md imports the mandate (CLAUDE.md imports @AGENTS.md), so every client loads it.
+    assert ("\n@.claude/pstack-mandate.md\n" in agents_md) is seeded
+    assert "\n\n\n" not in agents_md
     if seeded:
         data = json.loads(settings.read_text())
         assert data == {"enabledPlugins": {PSTACK: True}}
@@ -2916,8 +2863,8 @@ def test_the_full_gate_fails_when_an_app_loses_its_pstack_mandate(tmp_path):
     _repo(out)
     git(out, "add", "-A")
     assert run_gate(out, "--only", "shell").returncode == 0
-    claude_md = out / "CLAUDE.md"
-    claude_md.write_text(claude_md.read_text().replace("@.claude/pstack-mandate.md\n", ""))
+    agents_md = out / "AGENTS.md"
+    agents_md.write_text(agents_md.read_text().replace("@.claude/pstack-mandate.md\n", ""))
     gate = run_gate(out, "--only", "shell")
     assert gate.returncode == 1, gate.stdout + gate.stderr
     assert "needs the line @.claude/pstack-mandate.md" in gate.stderr

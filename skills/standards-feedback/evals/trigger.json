@@ -1,0 +1,16 @@
+[
+  {"query": "what should change in the house standards after this PR review?", "should_trigger": true},
+  {"query": "the agent used unittest.mock again even though house-python forbids it — should we add a ruff or template guard?", "should_trigger": true},
+  {"query": "feed these three review findings back into komputa-practice", "should_trigger": true},
+  {"query": "is this missing upstream timeout a project-only bug or a gap in the house skills?", "should_trigger": true},
+  {"query": "should this rule about digest-pinned scanner images go in house-delivery SKILL.md or into a template check?", "should_trigger": true},
+  {"query": "we fixed the same SQLAlchemy tenant-filter omission twice this week; tighten the standards so it can't recur", "should_trigger": true},
+  {"query": "move this prose rule into a machine guard and update docs/enforcement-matrix.md", "should_trigger": true},
+  {"query": "review this pull request for logic bugs, missing edge cases, and architectural drift", "should_trigger": false},
+  {"query": "which tier and playbook should I follow before refactoring this billing module?", "should_trigger": false},
+  {"query": "write a PreToolUse bash guard hook that parses apply_patch payloads", "should_trigger": false},
+  {"query": "fix the failing Trivy vulnerability check in this repo's CI pipeline", "should_trigger": false},
+  {"query": "add a focused regression test for the invoice rounding bug we just fixed", "should_trigger": false},
+  {"query": "summarize what landed in the last 24 hours across open PRs and commits", "should_trigger": false},
+  {"query": "add OpenTelemetry spans, /alive, and /health checks to the background worker", "should_trigger": false}
+]

@@ -1,11 +1,11 @@
 ---
 extends: [session-pickup]
-when: "Resume earlier work: Rebuilding what already exists, or missing a known problem, wastes the next hour."
+when: "Resume earlier work or get a briefing: Starting without reading active sessions, live git state, open PRs, and alerts repeats work or misses blockers."
 ---
 
-### Resume earlier work, with the house steps
+### Resume earlier work or get a briefing, with the house steps
 
 Generated from `process/playbooks.toml` in komputa-practice. Do not edit it: change that file.
 
 - **Before** "Read the project checkpoint first"
-  Rebuild the context from your own history and the shared record before you start. Skill: `recall`, `ketchup`.
+  Run the `briefing` skill (`scripts/sitrep-brief.py`, active sessions/conversations, Herdr panes, open PRs, and alerts) before starting. Skill: `briefing`.

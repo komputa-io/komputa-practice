@@ -14,11 +14,13 @@ import { dirname, join } from "node:path";
 const OUT = ".site";
 const FIGURES = "public/figures";
 
-// [source file, page route inside .site/, title, description]
+// [source file, page route inside .site/, title, description, optional sidebar order]
 const IMPORTED = [
-  ["docs/model-selection.md", "explanation/model-selection.md", "Model selection", "How each agent's model is chosen."],
-  ["docs/context-economics.md", "explanation/context-economics.md", "Context economics", "Where the tokens go when agents run as workers."],
-  ["rules/working-rules.md", "reference/rules.md", "The rules", "The working rules, and what holds each one."],
+  ["docs/model-selection.md", "explanation/model-selection.md", "Model selection", "How each agent's model is chosen.", 6],
+  ["docs/context-economics.md", "explanation/context-economics.md", "Context economics", "Where the tokens go when agents run as workers.", 7],
+  ["docs/operator-inbox.md", "guides/operator-inbox.md", "Operator Inbox", "Lightweight local terminal attention, transcript reply reader, webhook alerts, and morning brief.", 7],
+  ["rules/working-rules.md", "reference/rules.md", "The rules", "The working rules for every agent session."],
+  ["docs/enforcement-matrix.md", "reference/enforcement.md", "Enforcement matrix", "Every automated check that holds the working rules."],
   ["rules/leadonly-rules.md", "reference/lead-rules.md", "Lead-only rules", "The extra rules for a lead that starts workers."],
   ["archive/README.md", "reference/archive.md", "The archive", "What the practice no longer runs, and why."],
 ];
@@ -27,7 +29,7 @@ rmSync(OUT, { recursive: true, force: true });
 rmSync(FIGURES, { recursive: true, force: true });
 cpSync("site", OUT, { recursive: true });
 
-for (const [source, target, title, description] of IMPORTED) {
+for (const [source, target, title, description, order] of IMPORTED) {
   const text = readFileSync(source, "utf8");
   const match = /^# (.+)\n/.exec(text);
   if (!match) throw new Error(`${source}: no first-line "# Title"`);
@@ -36,8 +38,9 @@ for (const [source, target, title, description] of IMPORTED) {
     // A figure next to the page names its file; the site serves figures at /figures/.
     .replace(/\]\(([a-z0-9-]+\.png)\)/g, "](/figures/$1)");
   const quoted = JSON.stringify(title);
+  const sidebar = order !== undefined ? `\nsidebar:\n  order: ${order}` : "";
   mkdirSync(dirname(join(OUT, target)), { recursive: true });
-  writeFileSync(join(OUT, target), `---\ntitle: ${quoted}\ndescription: ${JSON.stringify(description)}\n---\n\n${body}`);
+  writeFileSync(join(OUT, target), `---\ntitle: ${quoted}\ndescription: ${JSON.stringify(description)}${sidebar}\n---\n\n${body}`);
 }
 
 mkdirSync(FIGURES, { recursive: true });
@@ -45,7 +48,7 @@ for (const name of readdirSync("docs")) {
   if (name.endsWith(".png")) cpSync(join("docs", name), join(FIGURES, name));
 }
 
-execFileSync("bash", ["scripts/docs-reference.sh", join(OUT, "reference", "gates.md")], { stdio: "inherit" });
+execFileSync("bash", ["scripts/docs-reference.sh", join(OUT, "reference", "guards.md")], { stdio: "inherit" });
 // The process playbooks: one guide page for each scenario in process/playbooks.toml.
 execFileSync("python3", ["scripts/playbooks.py", "pages", join(OUT, "guides", "playbooks")], { stdio: "inherit" });
 

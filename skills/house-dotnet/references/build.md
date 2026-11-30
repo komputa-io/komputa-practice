@@ -26,7 +26,7 @@ dotnet_diagnostic.CA1707.severity = none        # behaviour test names use under
   tests), `AnalysisLevel=latest-all`, `EnforceCodeStyleInBuild` and `NuGetAudit`,
   with Meziantou and Roslynator as `GlobalPackageReference`s, on a `.slnx`.**
   `AnalysisMode` is redundant beside `AnalysisLevel`. `EnforceCodeStyleInBuild`
-  stays on in every build, not only CI. KomputaAgents ran without analyzers and
+  stays on in every build, not only CI. ExampleApp ran without analyzers and
   drifted from every rule here.
 - **Treat these as enforced, and let the build error teach them**: one type per
   file (MA0048), 60-line methods (MA0051), sealing (CA1852, MA0053; the DbContext
@@ -69,8 +69,15 @@ dotnet_diagnostic.CA1707.severity = none        # behaviour test names use under
   `nuget.config` that clears inherited sources.** Otherwise the workstation and
   CI run different checks, and a feed on one machine satisfies a restore the
   gate never sees.
-- **Run `dotnet format --verify-no-changes` in the gate.**
-- **Run slopwatch in the gate, plus a check for TUnit `[Skip]` and `[Explicit]`
-  and for `.editorconfig` severity downgrades, which it does not read.** It
-  catches the shortcuts an agent takes to go green: a disabled test, a
-  swallowed exception, a suppressed warning.
+- **Run `dotnet format whitespace --verify-no-changes --no-restore` in the
+  gate.** `Directory.Build.props` enforces analyzers and code style during
+  `dotnet build --no-restore`, so format only checks whitespace (and `--fast`
+  uses `dotnet format whitespace . --folder --verify-no-changes` on staged
+  `.cs` files without restoring).
+- **The full .NET gate runs `dotnet tool restore`, `dotnet restore
+  --locked-mode` (when lock files are enabled), `dotnet format whitespace
+  --verify-no-changes --no-restore`, `dotnet build --no-restore`, and
+  `dotnet test --no-build`.**
+- **Never weaken checks to get green**: do not add TUnit `[Skip]` or
+  `[Explicit]`, swallow exceptions, or downgrade `.editorconfig` severities
+  without a reviewed reason. Review and PR diff checks catch these shortcuts.

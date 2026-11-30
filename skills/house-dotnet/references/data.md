@@ -27,9 +27,14 @@ db.Workouts.IgnoreQueryFilters(["SoftDelete"])                // the one reviewe
   `AuthenticationStateProvider`, then resolves the handler. A circuit's scope
   lives as long as the browser tab, and one DbContext held across it goes stale
   and is not safe for overlapping calls.
-- **NoTracking and SplitQuery are the context defaults**, with snake_case names
-  from EFCore.NamingConventions. A write path calls `AsTracking()`. Never call
+- **NoTracking is the context default**, with snake_case names from
+  `EFCore.NamingConventions`. A write path calls `AsTracking()`. Never call
   `Update()` on an untracked entity.
+- **Opt into `.AsSplitQuery()` explicitly per multi-collection query** instead
+  of setting `UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)`
+  globally. Global split queries multiply round-trips on simple single-collection
+  includes and risk torn reads across separate statements unless the transaction
+  runs under `REPEATABLE READ` (or `SNAPSHOT`) isolation.
 - **A query slice projects with `Select`.** It never loads entities to map them.
 - **Run a set change with `ExecuteUpdateAsync` or `ExecuteDeleteAsync`. End every
   list query in `Take(n)` or a keyed filter.**

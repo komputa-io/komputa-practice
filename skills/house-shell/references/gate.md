@@ -13,10 +13,13 @@
 
 - **Run shellcheck at its default severity, never with `-S warning`.** SC2086,
   the unquoted-expansion check, is severity info.
-- **A repo with scripts has a `.shellcheckrc`**: `external-sources=true`,
-  `source-path=SCRIPTDIR`, `enable=check-set-e-suppressed`, and in a new repo
-  `enable=require-double-brackets`. shellcheck then follows `source`. The last
-  line is for new repos only: it would put hundreds of findings on old ones.
+- **A repo with scripts has a `.shellcheckrc`** with `external-sources=true`,
+  `source-path=SCRIPTDIR`, `enable=check-set-e-suppressed`, and
+  `enable=require-double-brackets` (the managed default in
+  `template/.shellcheckrc`). `external-sources` and `source-path` let shellcheck
+  follow `source`. Older legacy repos with large POSIX `[ ]` script suites may
+  omit `enable=require-double-brackets` until migrated rather than suppressing
+  hundreds of findings at once.
 - **A library whose variables its callers read gets one file-level
   `disable=SC2034`, with that reason.** Every SC2034 in it is false, and one line
   says so once.

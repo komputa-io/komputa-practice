@@ -1,17 +1,22 @@
 # The project template: starts and updates a repo with the house standards.
 # Run Copier through uvx with the seven-day cooldown, never a global install, and
 # pass your environment file (see instances/example.yml):
-#   uvx --exclude-newer "7 days" copier copy --data-file <environment.yml> <this repo's URL> <repo>
-#   uvx --exclude-newer "7 days" copier update --data-file <environment.yml>   (inside a repo)
+#   uvx --exclude-newer "7 days" copier copy --trust --data-file <environment.yml> <this repo's URL> <repo>
+#   uvx --exclude-newer "7 days" copier update --trust --data-file <environment.yml>   (inside a repo)
 _min_copier_version: "9.18"
 _subdirectory: template
 _answers_file: .copier-answers.yml
+_exclude:
+  - .ruff_cache
+  - .pytest_cache
+  - __pycache__
 # Seeded once: the repo owns these after the first copy. Every other file stays
 # with the template and `copier update` merges changes into it. The CI files
 # (.onedev-buildspec.yml, .github/workflows/gate.yml) are not here: a project adds
 # its own jobs below the template's, and an update merges the template's changes.
 _skip_if_exists:
   - .claude/settings.json
+  - AGENTS.md
   - CLAUDE.md
   - CONTEXT.md
   - README.md
@@ -33,18 +38,15 @@ _skip_if_exists:
   - scripts/deslop.pin
   - scripts/security.pin
   - scripts/trivy.pin
+  - scripts/cargo-deny.pin
   - VERSION
 _tasks:
   # A new project gets a git repo; an existing one keeps its own.
   - command: git rev-parse --git-dir >/dev/null 2>&1 || git init -q -b {{ default_branch }}
     when: "{{ _copier_operation == 'copy' }}"
-  # Switch the hooks on. In a linked worktree, set them for this worktree only:
-  # the shared config would switch them on in the main checkout and every other
-  # worktree too. A repo that already has its own hooks path keeps it.
+  # Switch the hooks on. In a linked worktree, set them for this worktree only.
   - command: |
       set -e
-      # --worktree fails, with a "fatal:" line, until extensions.worktreeConfig
-      # is on; that only means no worktree value yet.
       cur=$(git config --worktree --get core.hooksPath 2>/dev/null || git config --local --get core.hooksPath || true)
       if [ -n "$cur" ] && [ "$cur" != .githooks ]; then
         echo "project-standards: core.hooksPath is already '$cur'; left alone. The template's hooks are in .githooks."
@@ -55,13 +57,18 @@ _tasks:
         git config core.hooksPath .githooks
       fi
     when: "{{ _copier_operation == 'copy' }}"
-  # CLAUDE.md is seeded once, so an older repo's copy does not name the gate
-  # instructions that the template owns. Add the pointer once; change no other
-  # line of the repo's file.
+  # AGENTS.md and CLAUDE.md are seeded once, so an older repo's copy may not name scripts/gate.md.
+  # Add the pointer once to AGENTS.md (or legacy CLAUDE.md if AGENTS.md does not exist).
   - command: |
       set -e
-      if [ -f CLAUDE.md ] && ! grep -qF 'scripts/gate.md' CLAUDE.md; then
-        cat >>CLAUDE.md <<'POINTER'
+      target=""
+      if [ -f AGENTS.md ]; then
+        target=AGENTS.md
+      elif [ -f CLAUDE.md ]; then
+        target=CLAUDE.md
+      fi
+      if [ -n "$target" ] && ! grep -qF 'scripts/gate.md' "$target"; then
+        cat >>"$target" <<'POINTER'
 
       <important if="you need to run commands to build, test, lint, run or deploy, or you add a check">
       Read `scripts/gate.md` first: the gate commands, the budgets and the rules for
@@ -70,24 +77,23 @@ _tasks:
       `scripts/gate.md` is right.
       </important>
       POINTER
-        echo "project-standards: added the pointer to scripts/gate.md to CLAUDE.md"
+        echo "project-standards: added the pointer to scripts/gate.md to $target"
       fi
   # The secret scan's baseline: what is already in the repo and was reviewed.
   - command: test -f .secrets.baseline || uvx --quiet --exclude-newer "7 days" --from detect-secrets detect-secrets scan --exclude-lines '@secret:[A-Za-z0-9_.-]+@' > .secrets.baseline
     when: "{{ _copier_operation == 'copy' }}"
   # A new Python project starts with its lock, so the gate's --locked runs pass.
-  # Only the pyproject seeded here: an existing one may not be a uv project.
   - command: cd '{{ python_dir }}' && { test -f uv.lock || ! grep -q '^# Seeded once by project-standards' pyproject.toml || uv lock --quiet; }
     when: "{{ _copier_operation == 'copy' and 'python' in languages }}"
-  # A new TypeScript project starts with its packages installed, so the first commit's
-  # lint runs. Only the package.json seeded here: a repo's own file is left alone.
-  # KOMPUTA_SKIP_NPM_INSTALL is for the template's own tests, which render many times.
+  # A new TypeScript project starts with its packages installed, so the first commit's lint runs.
   - command: |
       cd '{{ node_dir }}'
       if grep -q 'Seeded once by project-standards' package.json 2>/dev/null && [ ! -e package-lock.json ] && [ -z "${KOMPUTA_SKIP_NPM_INSTALL:-}" ]; then
         if command -v npm >/dev/null 2>&1; then npm install --silent --no-audit --no-fund; else echo "project-standards: npm not found; run npm install in {{ node_dir }} before the first commit"; fi
       fi
     when: "{{ _copier_operation == 'copy' and 'typescript' in languages }}"
+
+# ---- 1. Project identity & domain profile ----
 
 project_name:
   type: str
@@ -129,6 +135,34 @@ users_later:
   help: How many people will sign in later, sharing a tenant's data
   choices: [one, many]
 
+# ---- 2. Forge & environment ----
+
+vault_command:
+  type: str
+  help: The command that reads a secret on a workstation, for example your password manager's CLI
+
+forge:
+  type: str
+  help: The forge that hosts the repo
+  choices:
+    OneDev: onedev
+    GitHub: github
+
+default_branch:
+  type: str
+  help: The default branch that CI runs on and pull requests target
+  default: main
+
+pstack_plugin:
+  type: str
+  help: >-
+    Optional pstack plugin id (e.g. pstack@pstack-claude). When set on an app or CLI,
+    enables pstack for tier 2 and 3 work. Empty leaves pstack off.
+  default: ""
+  when: "{{ kind in ['app', 'cli'] }}"
+
+# ---- 3. Languages & stacks ----
+
 languages:
   type: str
   help: The languages it is written in
@@ -141,51 +175,7 @@ languages:
     shell: shell
   validator: "{% if not languages %}Pick at least one.{% endif %}"
 
-nextjs:
-  type: bool
-  help: Does it have a Next.js front end?
-  default: false
-  when: "{{ 'typescript' in languages }}"
-
-# The command that reads one secret on a workstation, named in the gate's and
-# CI's messages. It comes from your environment file, never a default.
-vault_command:
-  type: str
-  help: The command that reads a secret on a workstation, for example your password manager's CLI
-
-pstack_plugin:
-  type: str
-  help: >-
-    The Claude Code plugin id of pstack on your workstations, for example
-    pstack@<marketplace>. With it, an app or a command-line tool enables pstack
-    in .claude/settings.json, and each session there starts with the rule to run
-    poteto-mode for tier 2 and 3 work. Empty leaves pstack off.
-  default: ""
-
-# Where the repo is hosted. It picks the CI file, the PR template and
-# scripts/forge/<forge>.sh. It comes from your environment file, never a default.
-forge:
-  type: str
-  help: The forge that hosts the repo
-  choices:
-    OneDev: onedev
-    GitHub: github
-
-# CI triggers and the gate's base search name this branch.
-default_branch:
-  type: str
-  help: The default branch that CI runs on and pull requests target
-  default: main
-
-onedev_project:
-  type: str
-  help: The OneDev project path, for example team/app
-  default: "{{ project_name }}"
-  when: "{{ forge == 'onedev' }}"
-
-# Where each language's project lives, relative to the repo root. Its config
-# files (ruff.toml, Directory.Build.props, tsconfig.json and the rest) go there,
-# and the gate, the weekly refresh and CI run that language there.
+# Python options
 python_dir:
   type: str
   help: The folder of the Python project (the one with pyproject.toml), or . for the repo root
@@ -193,33 +183,65 @@ python_dir:
   when: "{{ 'python' in languages }}"
   validator: "{% if not (python_dir | regex_search('^([.]|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*)$')) %}Give a folder under the repo root, for example backend, with no ./ or trailing slash.{% endif %}"
 
-rust_dir:
+python_floor:
   type: str
-  help: The folder of the Rust project (the one with Cargo.toml), or . for the repo root
-  default: "."
-  when: "{{ 'rust' in languages }}"
-  validator: "{% if not (rust_dir | regex_search('^([.]|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*)$')) %}Give a folder under the repo root, for example engine, with no ./ or trailing slash.{% endif %}"
+  help: The oldest Python it supports (the oldest still in bugfix support for a new repo)
+  default: "3.13"
+  when: "{{ 'python' in languages }}"
 
-rust_version:
+private_index:
   type: str
-  help: The Rust toolchain that rust-toolchain.toml and the CI image pin, for example 1.89.0
-  default: "1.89.0"
-  when: "{{ 'rust' in languages }}"
-  validator: "{% if not (rust_version | regex_search('^[0-9]+[.][0-9]+[.][0-9]+$')) %}Give a full version, for example 1.89.0.{% endif %}"
+  help: >-
+    A private package index to install some packages from, or empty for none.
+    For example https://<forge-url>/<project>/~pypi/simple/
+  default: ""
+  when: "{{ 'python' in languages }}"
+  validator: "{% if private_index and not (private_index | regex_search('^https?://[^ ]+/$')) %}Give the index URL, ending in a slash.{% endif %}"
 
-dotnet_dir:
+private_index_name:
   type: str
-  help: The folder of the .NET solution, or . for the repo root
-  default: "."
-  when: "{{ 'dotnet' in languages }}"
-  validator: "{% if not (dotnet_dir | regex_search('^([.]|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*)$')) %}Give a folder under the repo root, for example backend, with no ./ or trailing slash.{% endif %}"
+  help: The index's name in uv config (uv reads its login from UV_INDEX_<NAME>_USERNAME and _PASSWORD)
+  default: "{{ private_index.split('/')[3] if private_index.split('/') | length > 4 else 'private' }}"
+  when: "{{ 'python' in languages and private_index }}"
+  validator: "{% if not (private_index_name | regex_search('^[a-z][a-z0-9-]*$')) %}Use lowercase letters, digits and hyphens.{% endif %}"
 
+private_packages:
+  type: yaml
+  help: The packages to take from the private index, as a list, for example [acme-core]
+  default: []
+  when: "{{ 'python' in languages and private_index }}"
+  validator: "{% if not private_packages or private_packages is string %}List at least one package, for example [acme-core].{% endif %}"
+
+# TypeScript options
 node_dir:
   type: str
   help: The folder of the TypeScript project (the one with package.json), or . for the repo root
   default: "."
   when: "{{ 'typescript' in languages }}"
   validator: "{% if not (node_dir | regex_search('^([.]|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*)$')) %}Give a folder under the repo root, for example frontend, with no ./ or trailing slash.{% endif %}"
+
+nextjs:
+  type: bool
+  help: Does it have a Next.js front end?
+  default: false
+  when: "{{ 'typescript' in languages }}"
+
+npm_allow_scripts:
+  type: yaml
+  help: >-
+    The npm packages whose install scripts you approved, as a list, for example
+    [sharp, protobufjs]. Every other install script is refused.
+  default: []
+  when: "{{ 'typescript' in languages }}"
+  validator: "{% if npm_allow_scripts is string or (npm_allow_scripts | reject('string') | list) %}Give a list of package names, for example [sharp].{% endif %}"
+
+# .NET options
+dotnet_dir:
+  type: str
+  help: The folder of the .NET solution, or . for the repo root
+  default: "."
+  when: "{{ 'dotnet' in languages }}"
+  validator: "{% if not (dotnet_dir | regex_search('^([.]|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*)$')) %}Give a folder under the repo root, for example backend, with no ./ or trailing slash.{% endif %}"
 
 dotnet_test_runner:
   type: str
@@ -259,19 +281,40 @@ nuget_feed_name:
 
 nuget_feed_packages:
   type: yaml
-  help: The package ID patterns to take from the feed, as a list, for example [Cleipnir.ResilientFunctions*]
+  help: The package ID patterns to take from the feed, as a list, for example [Example.Core*]
   default: []
   when: "{{ 'dotnet' in languages and nuget_feed }}"
-  validator: "{% if not nuget_feed_packages or nuget_feed_packages is string %}List at least one pattern, for example [Cleipnir.*].{% endif %}"
+  validator: "{% if not nuget_feed_packages or nuget_feed_packages is string %}List at least one pattern, for example [Example.*].{% endif %}"
 
-npm_allow_scripts:
-  type: yaml
+# Rust options
+rust_dir:
+  type: str
+  help: The folder of the Rust project (the one with Cargo.toml), or . for the repo root
+  default: "."
+  when: "{{ 'rust' in languages }}"
+  validator: "{% if not (rust_dir | regex_search('^([.]|[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*)$')) %}Give a folder under the repo root, for example engine, with no ./ or trailing slash.{% endif %}"
+
+rust_version:
+  type: str
+  help: The Rust toolchain that rust-toolchain.toml and the CI image pin, for example 1.89.0
+  default: "1.89.0"
+  when: "{{ 'rust' in languages }}"
+  validator: "{% if not (rust_version | regex_search('^[0-9]+[.][0-9]+[.][0-9]+$')) %}Give a full version, for example 1.89.0.{% endif %}"
+
+# ---- 4. Repo layout, gate & CI ----
+
+adr_dir:
+  type: str
+  help: Where ADRs live. Keep them out of any published docs site (for example design/adr)
+  default: docs/adr
+
+versioned:
+  type: bool
   help: >-
-    The npm packages whose install scripts you approved, as a list, for example
-    [sharp, protobufjs]. Every other install script is refused.
-  default: []
-  when: "{{ 'typescript' in languages }}"
-  validator: "{% if npm_allow_scripts is string or (npm_allow_scripts | reject('string') | list) %}Give a list of package names, for example [sharp].{% endif %}"
+    Does the repo ship software with a version? The gate then holds one semver
+    version with one source, and CI tags each release. Answer no for a repo of
+    content only (notes, docs, a collection of scripts that nobody installs).
+  default: true
 
 shell_exclude:
   type: yaml
@@ -282,33 +325,35 @@ shell_exclude:
   default: []
   validator: "{% if shell_exclude is string %}Give a list, for example [.ralph, archive].{% else %}{% for d in shell_exclude %}{% if loop.first and (shell_exclude | reject('string') | list) %}Give folder names as text.{% elif d is string and (not (d | regex_search('^[A-Za-z0-9_.][A-Za-z0-9_.-]*(/[A-Za-z0-9_.][A-Za-z0-9_.-]*)*$')) or '..' in d) %}{{ d }} is not a folder under the repo root. {% endif %}{% endfor %}{% endif %}"
 
-versioned:
-  type: bool
+test_folders:
+  type: yaml
   help: >-
-    Does the repo ship software with a version? The gate then holds one semver
-    version with one source, and CI tags each release. Answer no for a repo of
-    content only (notes, docs, a collection of scripts that nobody installs).
-  default: true
-
-gate_budget_reason:
-  type: str
-  help: >-
-    Why a gate section needs more time than its default budget (fast 5 s), or
-    empty to keep the default. Written in the answers file
-    so a reviewer sees it. Needed only when a budget below is raised.
-  default: ""
+    Folders whose files count as tests in the gate's line of source lines
+    against test lines, as a list, for example [spec, e2e]. A file named like a
+    test, and any file under a tests folder, already counts.
+  default: []
+  validator: "{% if test_folders is string %}Give a list, for example [spec, e2e].{% else %}{% for d in test_folders %}{% if d is not string or not (d | regex_search('^[A-Za-z0-9_.][A-Za-z0-9_.-]*(/[A-Za-z0-9_.][A-Za-z0-9_.-]*)*$')) or '..' in d %}{{ d }} is not a folder under the repo root. {% endif %}{% endfor %}{% endif %}"
 
 gate_fast_budget:
   type: int
   help: The most seconds a section may take in gate.sh --fast
   default: 5
-  validator: "{% if gate_fast_budget < 1 %}Give a whole number of seconds, at least 1.{% elif gate_fast_budget > 5 and not gate_budget_reason | trim %}A budget above the default of 5 needs a reason in gate_budget_reason.{% endif %}"
+  validator: "{% if gate_fast_budget < 1 %}Give a whole number of seconds, at least 1.{% endif %}"
 
 gate_full_budget:
   type: int
   help: The most seconds a section may take in the full gate (--full and CI), or 0 for no budget
   default: 0
   validator: "{% if gate_full_budget < 0 %}Give a whole number of seconds, or 0 for none.{% endif %}"
+
+gate_budget_reason:
+  type: str
+  help: >-
+    Why the fast gate budget is above its default of 5 s. Written in the answers
+    file so a reviewer sees it.
+  default: ""
+  when: "{{ gate_fast_budget > 5 }}"
+  validator: "{% if gate_fast_budget > 5 and not (gate_budget_reason | trim) %}A fast budget above 5 s needs a reason in gate_budget_reason.{% endif %}"
 
 deslop_fail_over:
   type: str
@@ -334,26 +379,21 @@ deslop_embeddings_endpoint:
   type: str
   help: >-
     The address of an Ollama server (with the nomic-embed-text model) for the
-    nightly Deslop scan, for example http://ollama.internal:11434. With it the scan
-    also finds code that does the same job in different words. Empty means off.
-    Used by the OneDev nightly job only: a GitHub-hosted runner cannot reach a
-    LAN address, so the GitHub nightly stays structural.
+    nightly Deslop scan, for example http://ollama.internal:11434. Empty means off.
+    OneDev only.
   default: ""
+  when: "{{ forge == 'onedev' }}"
   validator: "{% if deslop_embeddings_endpoint and not (deslop_embeddings_endpoint | regex_search('^https?://[A-Za-z0-9._:-]+(/[A-Za-z0-9._/-]*)?$')) %}Give an http or https address, or leave it empty.{% endif %}"
 
 schedule_slot:
   type: int
   help: >-
     This project's slot for the scheduled CI jobs, 0 to 59, so that projects on
-    one server do not run at once. The Deslop nightly runs at 01:00 plus 5
-    minutes for each slot. The weekly dependency refresh runs on day slot mod 7
-    (0 is Monday) at 04:00 plus 5 minutes for each 7 slots. The default comes
-    from the project name; give each project its own slot.
-    scripts/audit-builds.py in komputa-practice lists the slots in use.
+    one server do not run at once. scripts/audit-builds.py in komputa-practice lists the slots in use.
   default: "{% set ns = namespace(n=0) %}{% for c in project_name %}{% set ns.n = (ns.n * 31 + 'abcdefghijklmnopqrstuvwxyz0123456789-'.find(c) + 1) % 60 %}{% endfor %}{{ ns.n }}"
   validator: "{% if schedule_slot < 0 or schedule_slot > 59 %}Give a whole number from 0 to 59.{% endif %}"
 
-# The times that schedule_slot gives. Computed: never asked, never recorded.
+# Computed schedule values: never asked, never recorded.
 nightly_hour:
   type: int
   when: false
@@ -380,8 +420,7 @@ security_review:
   help: >-
     Add the Security review job: Strix and the Cloudflare security-audit skill over the
     source, by hand and once a month, on the default branch only, with each finding filed
-    as an issue. It needs a runner with the label `security` (GitHub) or an executor
-    named `security` (OneDev), and the secrets SECURITY_LLM_KEY and SECURITY_LLM_BASE.
+    as an issue. Needs a runner/executor named `security`, SECURITY_LLM_KEY, and SECURITY_LLM_BASE.
   default: "{{ kind in ['service', 'app'] }}"
 
 security_budget_usd:
@@ -397,46 +436,3 @@ threat_model:
   default: docs/architecture.md
   when: "{{ security_review }}"
   validator: "{% if not (threat_model | regex_search('^[A-Za-z0-9_][A-Za-z0-9_./-]*$')) or '..' in threat_model %}Give a path under the repo root.{% endif %}"
-
-test_folders:
-  type: yaml
-  help: >-
-    Folders whose files count as tests in the gate's line of source lines
-    against test lines, as a list, for example [spec, e2e]. A file named like a
-    test, and any file under a tests folder, already counts.
-  default: []
-  validator: "{% if test_folders is string %}Give a list, for example [spec, e2e].{% else %}{% for d in test_folders %}{% if d is not string or not (d | regex_search('^[A-Za-z0-9_.][A-Za-z0-9_.-]*(/[A-Za-z0-9_.][A-Za-z0-9_.-]*)*$')) or '..' in d %}{{ d }} is not a folder under the repo root. {% endif %}{% endfor %}{% endif %}"
-
-python_floor:
-  type: str
-  help: The oldest Python it supports (the oldest still in bugfix support for a new repo)
-  default: "3.13"
-  when: "{{ 'python' in languages }}"
-
-adr_dir:
-  type: str
-  help: Where ADRs live. Keep them out of any published docs site (for example design/adr)
-  default: docs/adr
-
-private_index:
-  type: str
-  help: >-
-    A private package index to install some packages from, or empty for none.
-    For example https://<forge-url>/<project>/~pypi/simple/
-  default: ""
-  when: "{{ 'python' in languages }}"
-  validator: "{% if private_index and not (private_index | regex_search('^https?://[^ ]+/$')) %}Give the index URL, ending in a slash.{% endif %}"
-
-private_index_name:
-  type: str
-  help: The index's name in uv config (uv reads its login from UV_INDEX_<NAME>_USERNAME and _PASSWORD)
-  default: "{{ private_index.split('/')[3] if private_index.split('/') | length > 4 else 'private' }}"
-  when: "{{ 'python' in languages and private_index }}"
-  validator: "{% if not (private_index_name | regex_search('^[a-z][a-z0-9-]*$')) %}Use lowercase letters, digits and hyphens.{% endif %}"
-
-private_packages:
-  type: yaml
-  help: The packages to take from the private index, as a list, for example [comfyui-core]
-  default: []
-  when: "{{ 'python' in languages and private_index }}"
-  validator: "{% if not private_packages or private_packages is string %}List at least one package, for example [comfyui-core].{% endif %}"

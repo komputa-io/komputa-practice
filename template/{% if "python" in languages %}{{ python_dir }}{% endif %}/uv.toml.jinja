@@ -6,7 +6,7 @@ exclude-newer = "7 days"
 # Packages from the private index {{ private_index }}
 # That registry records no upload dates, so the cooldown would hide every
 # version. These packages are exempt from it.
-exclude-newer-package = { {% for p in private_packages %}{% if not loop.first %}, {% endif %}{{ p }} = false{% endfor %} }
+exclude-newer-package = { {% for p in private_packages %}{% if not loop.first %}, {% endif %}"{{ p }}" = false{% endfor %} }
 
 # The index and the pins live in pyproject.toml, not here: uv refuses
 # [sources] in uv.toml, and a source may name only an index declared in

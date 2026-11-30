@@ -1,10 +1,14 @@
 # Tests
 
 ```toml
-[tool.pytest]
+# pytest.toml
+[pytest]
 strict = true
 addopts = ["-m", "not integration", "--allow-hosts=127.0.0.1,::1"]
-markers = ["integration: starts Docker or calls a real upstream"]
+markers = [
+  "integration: starts Docker or calls a real upstream",
+  "slow: takes more than about a second",
+]
 ```
 
 ## Shape
@@ -20,9 +24,11 @@ markers = ["integration: starts Docker or calls a real upstream"]
 
 ## Markers and the network
 
-- **Mark integration tests `integration` under pytest's `strict = true`,
-  deselected by default.** A misspelt marker is then an error, not a test in the
-  wrong suite.
+- **Configure pytest in `pytest.toml` (`[pytest]`, pytest 9+)** (or
+  `[tool.pytest.ini_options]` only when an older repo embeds config in
+  `pyproject.toml`). Mark integration tests `integration` and slow unit tests
+  `slow` under `strict = true`, with `integration` deselected by default. A
+  misspelt marker is then an error, not a test in the wrong suite.
 - **Block the network with `pytest-socket`, loopback allowed**:
   `--allow-hosts=127.0.0.1,::1`. A test reaches only what it started (a local
   server, a headless browser) and nothing outside. `--disable-socket` is too

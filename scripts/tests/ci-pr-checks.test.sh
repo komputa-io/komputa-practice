@@ -10,9 +10,8 @@ trap 'rm -rf -- "$root"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t.at.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t.at.invalid
 
-mkdir -p "$root/bin" "$root/work/scripts" "$root/work/gates"
-cp "$repo/scripts/ci-pr-checks.sh" "$repo/scripts/scrub-check.sh" "$root/work/scripts/"
-cp "$repo/gates/block-branch-name.sh" "$root/work/gates/"
+mkdir -p "$root/bin" "$root/work/scripts"
+cp "$repo/scripts/ci-pr-checks.sh" "$repo/scripts/scrub-check.sh" "$repo/scripts/check-branch-name.sh" "$root/work/scripts/"
 cat >"$root/bin/curl" <<'STUB'
 #!/bin/sh
 echo "[{\"sourceBranch\":\"$STUB_BRANCH\"}]"

@@ -3,130 +3,136 @@ title: Terms
 description: Every word of the practice that a new reader may not know, in alphabetical order, with a link to where it is explained.
 ---
 
-Use this page to look up a word. A word in **bold** inside an entry has its own entry. For the eleven words that you need first, read [Words you will meet](/start#words-you-will-meet).
+Use this page to look up a word. A word in **bold** inside an entry has its own entry. For the core concepts to read first, see [Words you will meet](/start#words-you-will-meet).
 
 ## A
 
-**Agent.** The AI coding tool that does the work in your session. Pi and Claude Code are agents. Also used for one run of an agent: "a verifier agent".
+**Acceptance check.** A concrete statement that a live run of the real software proves true or false, such as "a discount of 10% takes 10% off the total". A **plan** lists them; the **Verifier** runs them.
 
-**Acceptance check.** One statement that a run of the real software can show to be true or false, such as "a discount of 10% takes 10% off the total". A **plan** lists them. The **Reviewer** runs them.
+**Agent.** The AI coding client that executes work in your session. **Antigravity** (primary), **Pi**, and **Claude Code** are supported in full parity. Also used for a single delegated run, such as "a verifier agent".
 
-**`@` import.** A line in an instructions file, such as `@~/Code/komputa-practice/rules/working-rules.md`, that makes the agent read another file as part of it. Claude Code reads it itself. Pi has none, so the adapter expands it.
+**AGENTS.md.** The primary repository and global instructions file read by **Antigravity** (`~/.gemini/config/AGENTS.md`) and **Pi** (`~/.pi/agent/AGENTS.md`), and imported by **Claude Code** (`CLAUDE.md` via `@AGENTS.md`). Template projects seed `AGENTS.md` as the single source of truth.
+
+**Antigravity.** The primary coding **agent** and **harness** for Komputa Practice (Antigravity CLI `agy`, Antigravity IDE, and Antigravity 2.0). Loads the native plugin in `adapters/antigravity/`, enforces **guards** alongside its Terminal Sandbox, and provides `invoke_subagent` (with `Workspace: "share"` for independent verifiers), `run_workflow`, `update_steps`, artifacts, and slash workflows (`/plan`, `/grill-me`, `/goal`, `/schedule`). See [Set up your agent](/start/set-up).
+
+**`@` import.** A line in an instructions file, such as `@~/Code/komputa-practice/rules/working-rules.md` or `@AGENTS.md`, that loads another file into context. Antigravity and Claude Code resolve `@` imports natively; the Pi adapter expands them (`adapters/pi/imports.ts`).
 
 ## B
 
-**Board.** The design that you chose for one screen in the design interview: a page or a screenshot that the agent saved in the repo. The agent builds the screen to it, and the Reviewer lists each difference. See [Design by interview](/guides/design-by-interview).
-
-**Brief.** The one-page file (`docs/brief.md`) that says what to build and how you will know it is done. The Shaper role writes it. See [`app-brief`](/reference/playbook-skills#app-brief).
+**Brief.** A one-page Markdown file (`docs/brief.md`) capturing user outcome, done check, scope, key screens or commands, ranked risks, and PR sizing before implementation starts.
 
 ## C
 
-**CI (continuous integration).** The jobs that your forge runs on every pull request, such as the **gate**. A merge waits for them to pass.
+**CI (continuous integration).** Automated jobs run by your **forge** on every pull request — including the **gate** and **Deslop** (`Duplicate code`). Merges wait for required CI jobs to pass on the head commit.
 
-**Copier.** The tool that makes a repo from the **template**, and later updates it (`copier update`). See [Start your own project](/guides/start-your-own-project).
+**CLAUDE.md.** The instructions file read by **Claude Code**. Global rules live in `~/.claude/CLAUDE.md`; in template projects, `CLAUDE.md` contains `@AGENTS.md` so **AGENTS.md** remains the single source of truth.
 
-**Context window.** The amount of text that a model can read at one time. A long session fills it. See [Context economics](/explanation/context-economics).
+**Context window.** The total text a model processes on each turn. Long sessions fill it and become slower and costlier. See [Context economics](/explanation/context-economics).
 
-**CLAUDE.md.** The instructions file that Claude Code reads at the start of every session. A repo has one, and you have a global one in `~/.claude`. Pi's file of the same kind is `AGENTS.md`. Many agents read `AGENTS.md`.
+**Copier.** The scaffolding and update tool that creates a repository from the **template** (`copier copy`) and merges template updates later (`copier update`). See [Start your own project](/guides/start-your-own-project).
 
 ## D
 
-**Default taken.** A line that the agent writes in its report when it chose a sensible default instead of asking you. It starts with `Default taken:`, so that you can find it and change the choice.
+**Default taken.** A line an agent includes in its summary when it resolves a reversible ambiguity itself rather than stalling. It starts with `Default taken:` and names the alternative so the **operator** can reverse it easily.
 
-**Deslop.** A CI job on each pull request. It finds code that the pull request copied, and asks for a decision: fix it, or record why it stays.
+**Deslop.** The `Duplicate code` CI job on template pull requests. It flags identical or near-identical code copies touching non-test lines and requires either sharing the logic or recording a reviewed decision in `.deslop-decisions`.
 
 ## E
 
-**Environment file.** A file outside any repo (for example `~/komputa-env.yml`) with the answers that are the same for every repo you make, so **Copier** asks about them once. See [Start your own project](/guides/start-your-own-project).
+**Enforcement matrix.** The lookup table (`docs/enforcement-matrix.md`) mapping every machine-enforced rule to the exact **guard**, prompt nudge, template check, or CI job that holds it. See [Enforcement matrix](/reference/enforcement).
+
+**Environment file.** A YAML file stored outside any repo (for example `~/komputa-env.yml`, copied from `instances/example.yml`) holding answers shared across your repos (`vault_command`, `forge`, optional `pstack_plugin`) so **Copier** asks once.
 
 ## F
 
-**Forced push.** A `git push --force`. It overwrites history on the remote. A **guard** refuses it, except in one safe form.
+**Forced push.** `git push --force`, which overwrites remote history. `gates/block-dangerous-git.sh` refuses every forced push except a pinned `--force-with-lease=refs/heads/<branch>:<sha>` on a non-default branch.
 
-**Forge.** The service that hosts your repos, issues and pull requests. GitHub and OneDev are forges. See [Forge vocabulary](/conventions/forge-vocabulary).
+**Forge.** The Git hosting service that holds your repos, issues, pull requests, and CI — GitHub (`gh`) or OneDev (`odev`). See [Forge vocabulary](/reference/conventions/forge-vocabulary).
 
 ## G
 
-**Gate.** The checks that a repo runs before a commit or a merge: format, lint, types, tests. In a project from the **template** it is `scripts/gate.sh`. Not the same as a **guard**.
+**Gate.** The repository quality-check script (`scripts/gate.sh`) run before commits (`--fast`) and pull requests (`--full`): formatting, linting, type checking, tests, version check, file-size warnings, and dependency vulnerability scans. Not the same as a **guard**.
 
-**Guard (hook).** A script that runs before each tool call that the agent makes, and refuses what must never run, such as a forced push or a secret written to a file. An agent cannot skip a guard. The word "hook" is the Claude Code name for the same thing. See [Gates](/reference/gates).
+**Guard.** A fail-closed PreToolUse script in `gates/` that runs before an agent executes a tool call and refuses unsafe actions (such as unpinned forced pushes, secret writes, credential reads, destructive deletes, or killing processes by name). An agent cannot bypass a guard. Loaded across Antigravity (`adapters/antigravity/`), Pi (`adapters/pi/`), and Claude Code (`~/.claude/hooks/`). See [Guards](/reference/guards).
 
 ## H
 
-**Handoff.** A file that a session writes before it ends, so that the next session continues the work.
+**Handoff.** A structured summary file written before a long session reaches its context budget so a fresh session can continue cleanly without replaying the full history.
 
-**Harness.** The program that runs the model and its tools: Pi or Claude Code. The practice is the same on both. [Set up Pi](/start/set-up-pi) and [Set up Claude Code](/start/set-up-claude-code) cover the difference.
+**Harness.** The client runtime that drives the model, tools, and **guards**: **Antigravity**, **Pi**, or **Claude Code**. All three share the same working rules, skills, and guard scripts. See [Set up your agent](/start/set-up).
 
-**Herdr.** A terminal manager. A worker runs in a pane that you can watch. `hc` is its command. See the [`herdr`](/reference/playbook-skills#herdr) skill.
+**Herdr.** A terminal manager (`hc`) for running visible multi-worker terminal builds in panes alongside [Operator Inbox](/guides/operator-inbox). See the [`herdr`](/reference/playbook-skills#herdr) skill.
 
 ## L
 
-**Lead.** A session that starts **workers** and merges their pull requests. A session that works alone is its own lead. See [Lead-only rules](/reference/lead-rules).
+**Lead.** A session that coordinates **workers** or subagents and owns pull-request merges. A solo session acts as its own lead. See [Lead-only rules](/reference/lead-rules).
 
 ## M
 
-**MCP server.** A small program that gives an agent extra tools, for example the Claude Design tools. The agent calls them like its own. You connect one once, in the agent's settings.
+**MCP server.** A Model Context Protocol server that exposes extra tools to an agent (such as design, database, or issue-tracker tools). Review and pin third-party MCP servers before enabling them.
 
-**Merge commit.** The way the practice merges a pull request. It keeps each commit of the branch. It never squashes. The merge names the green commit, so that a late push cannot slip in.
+**Merge commit.** The standard merge strategy (`--merge`, never squash), pinned to the verified green head commit SHA so late pushes cannot slip in unreviewed. See [Commits and pull requests](/reference/conventions/commits-and-pull-requests).
 
 ## O
 
-**Operator.** You: the person who runs the program, says go and decides what only a person can.
+**Operator.** You — the human directing the work, setting boundaries, and approving irreversible actions.
 
-**Owner.** The worker that builds one pull request, from its plan to its report. See [worker templates](#w).
+**Operator Inbox.** The lightweight, zero-server supervision toolkit replacing the archived **Sitrep Live** hub: the local Herdr inbox mod (`herdr/sitrep-live/`), pluggable alert webhooks (`scripts/alert-webhook.sh` + `scripts/last-reply.mjs`), and the on-demand `briefing` skill backed by `scripts/sitrep-brief.py`. See [Operator Inbox](/guides/operator-inbox).
+
+**Owner.** The worker or session responsible for implementing one pull request from plan through green gate and report.
 
 ## P
 
-**Pi.** The coding agent from [pi.dev](https://pi.dev) that the practice runs on first. It is an **agent**, and its **harness** is the same program. See [Set up Pi](/start/set-up-pi).
+**Pi.** An open-source coding **agent** ([pi.dev](https://pi.dev)) supported in full parity via the `adapters/pi/` extension. See [Set up your agent](/start/set-up).
 
-**poteto-mode.** The pstack skill that plans, builds and checks a tier 2 or 3 change, and starts the verifier. See [Set up Pi](/start/set-up-pi#what-pstack-is-and-whether-you-need-it).
+**Plan.** A concise implementation plan — one paragraph per pull request stating tier, ranked risks, and **acceptance checks** — approved before coding begins (in Antigravity, created with `/plan`).
 
-**Playbook.** A written procedure for one kind of work, such as starting a new app or fixing a bug. See [Playbooks](/guides/playbooks).
+**Playbook.** A scenario-based workflow generated from `process/playbooks.toml` (such as starting a new app or fixing a bug). See [Playbooks](/guides/playbooks).
 
-**Plan.** A short text: one paragraph for each pull request, with its tier, its risks and its **acceptance checks**. You read it before you say go.
+**poteto-mode.** An optional third-party `pstack` workflow for Tier 2 and Tier 3 pull requests when `pstack_plugin` is enabled. Not required to run Komputa Practice.
 
-**Program.** One planned piece of work, built as one or more pull requests by one session. See [The life of a program](/explanation/life-of-a-program).
+**Program.** A planned piece of work delivered across one or more sequential pull requests. See [The life of a program](/explanation/life-of-a-program).
 
-**pstack.** A set of skills and **playbooks** for coding agents, with a setting for the model of each role. The practice adds its own steps to pstack's playbooks. pstack is made by a third party. [Set up Pi](/start/set-up-pi) installs it.
+**Prompt nudge.** A lightweight, non-blocking prompt hint (`adapters/antigravity/nudge.mjs`, `adapters/pi/nudge.ts`, `gates/nudge-prompt.sh`) that suggests the matching **playbook** once per scenario using `adapters/pi/nudge-rules.json`.
 
-**Prompt nudge.** An optional hook. When your prompt looks like a **playbook**, it shows one line with the playbook that fits. It is advice and never blocks a prompt. Type `skip` to turn it off for the session.
+**pstack.** An optional third-party pack of agent skills and playbooks. Komputa Practice works out of the box without it; projects that opt in via `pstack_plugin` use it for Tier 2 and Tier 3 PRs only (Tier 1 stays in-session).
 
-**Pull request (PR).** A request to merge a branch into `main`. The agent opens one for each unit of work.
+**Pull request (PR).** A branch proposed for merge into the default branch (`main`), verified by CI and (for Tier 2/3) an independent **Verifier**.
 
 ## R
 
-**Reviewer.** The role that checks the work on the real software. It is always a different agent from the **Developer**. See [The six roles](/explanation/roles).
+**Reviewer.** The verification role that tests built behaviour live and inspects the diff. For Tier 2 and Tier 3 changes, always an independent agent from the author. See [The six roles](/explanation/roles).
 
-**Rule.** A written instruction, such as "merge only when every check passed". A rule is prose, so an agent can skip it. A **guard** cannot be skipped.
+**Rule.** A written instruction in `rules/working-rules.md`, `AGENTS.md`, or a skill. Rules guide judgment calls; mechanical invariants belong higher in the quality funnel (types, lints, **gate**, or **guards**).
 
 ## S
 
-**Sitrep Live.** A dashboard that shows what your agents did, what they are doing now and what waits on you. See [Sitrep Live](/explanation/sitrep-live).
+**Sitrep Live.** Retired web hub archived at git tag `archive/sitrep-live-v0.7.6`. Replaced by the zero-server **Operator Inbox** ([Operator Inbox](/guides/operator-inbox)).
 
-**Skill.** A folder with a `SKILL.md` file. It tells the agent how to do one kind of job. See [Skills by role](/reference/playbook-skills).
+**Skill.** A directory under `skills/` containing a `SKILL.md` file with focused domain or house rules. See [Skills](/reference/skills) and [Skills by role](/reference/playbook-skills).
 
-**Slash-only skill.** A skill that the agent never loads alone. You type its command: `/skill:<name>` in Pi, `/<name>` in Claude Code.
+**Slash-only skill.** A skill marked `disable-model-invocation: true` so the agent runs it only when you invoke its slash command explicitly.
 
 ## T
 
-**Template.** The project template: a starting repo with the **gate** and **CI** set up. It also keeps your repo current (`copier update`). See [Template questions](/reference/template-questions).
+**Template.** The Copier project template (`copier.yml` and `template/`) that gives every repo `scripts/gate.sh`, `.githooks`, CI pipelines, and `AGENTS.md`. See [Template questions](/reference/template-questions).
 
-**Tenant.** One separate set of data, owned by a person or a company. A project with many tenants must keep each tenant's data apart. The template asks about tenants because the data model depends on the answer.
+**Tenant.** An isolated data boundary owned by one customer or organisation. The template asks about tenants now and later so data isolation is designed in from commit one.
 
-**Tier.** The size of the process for one change, set by risk. The agent picks it and says which and why in its reply, and you can overrule it. 1 is a fix, 2 is a feature, 3 is high risk (security, money, data that cannot be restored). A higher tier gets more checks. See [the rules](/reference/rules).
+**Tier.** Risk-based process level chosen before planning: **1. Change** (in-session fix/refactor/docs), **2. Feature** (user-visible change with plan + independent verifier), **3. High risk** (security, money, private content, irrecoverable data, or shared production service — adds threat-model failure tests and cross-model adversarial review). See [The rules](/reference/rules).
 
 ## V
 
-**`vault_command`.** A question in your **environment file**: the command you would use to read one secret, such as your password manager's command-line tool. The gate and CI only name it in their messages; the template never runs it. With no such tool, any short word works, for example `pass`.
+**`vault_command`.** An **environment file** answer naming your password manager CLI. Gate and CI error messages print it as a reminder; the template never executes it.
 
-**Verifier.** A **Reviewer** agent that runs the **acceptance checks** of one pull request on the real code and reads its diff. It did not write the change.
+**Verifier.** An independent **Reviewer** agent (`invoke_subagent` with `Workspace: "share"` in Antigravity, or a `verifier` worker in Herdr) that runs **acceptance checks** live and inspects the diff.
 
 ## W
 
-**Watcher.** A timer that notices a long session that stopped with work left, and nudges it. See [The watcher](/explanation/the-watcher).
+**Watcher.** `watcher/practice-watch` (driven by `watcher/watcherctl`), a systemd user timer that nudges idle watched Herdr sessions, triggers context handovers (capped at `WATCH_MAX_HANDOVERS`, default `3`; opt-in auto-adopt via `WATCH_AUTO_ADOPT`), and fires webhook alerts. See [Run a session overnight](/guides/overnight).
 
-**WSL (Windows Subsystem for Linux).** Linux that runs inside Windows. The practice needs it on Windows. It is not tested.
+**Worker.** A delegated agent started by a **lead** — either a native Antigravity subagent (`invoke_subagent`) or a visible Herdr terminal (`owner`, `implementer`, `fixer`, `reviewer`).
 
-**Worker.** An agent that a **lead** starts in its own terminal to build or check one thing. Herdr starts it from a **worker template**: owner, implementer, fixer or reviewer. The site says "worker template", and keeps the word "role" for the six jobs.
+**Worktree.** A secondary working directory attached to the same git repository on its own branch, keeping concurrent sessions isolated from each other's working tree.
 
-**Worktree.** A second folder of the same git repo, on its own branch. A session that shares a checkout with another session works in its own worktree.
+**WSL (Windows Subsystem for Linux).** The Linux environment required on Windows workstations to run the shell-based **gate** and **guards**.

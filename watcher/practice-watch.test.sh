@@ -16,6 +16,7 @@ case $1 in
     case $* in
       *lead.to=*) printf '%s' "${STUB_LS_LEADTO:-{\"terminals\":[]\}}" ;;
       *watch.old=1*) printf '%s' "${STUB_LS_OLD:-{\"terminals\":[]\}}" ;;
+      *watch=waits*) printf '%s' "${STUB_LS_WAITS:-{\"terminals\":[]\}}" ;;
       *watch=on*) printf '%s' "$STUB_LS" ;;
       *) printf '%s' "${STUB_LS_LIVE:-$STUB_LS}" ;;
     esac
@@ -23,7 +24,10 @@ case $1 in
   get) v="STUB_GET_$2" && printf '%s' "${!v:-$STUB_GET}" ;;
   kill | rm) exit 0 ;;
   read) if [[ $* == *--json* ]]; then jq -nc --arg t "${STUB_READ-}" '{text:$t,complete:true}'; else printf '%s' "${STUB_READ-}"; fi ;;
-  send) exit "${STUB_SEND_RC:-0}" ;;
+  send)
+    [[ -z ${HC_TERMINAL_ID-} ]] || printf 'LEAKED_HC_TERMINAL_ID=%s\n' "$HC_TERMINAL_ID" >>"$STUB_LOG"
+    exit "${STUB_SEND_RC:-0}"
+    ;;
   label) exit 0 ;;
   run) [[ -z ${STUB_RUN_FAIL-} ]] || exit 1; printf '{"address":"t8"}' ;;
 esac
@@ -69,8 +73,9 @@ watch() { # watch ARGS...: run practice-watch with the stubs; output in $T/out
 }
 
 # An idle session past the quiet time gets one nudge, and its count goes up.
-STUB_GET=$(get live "done" 40) watch pass --apply
+HC_TERMINAL_ID=t99 STUB_GET=$(get live "done" 40) watch pass --apply
 ok "an idle session is nudged" logged '^send t7 \[practice-watch\] This session has been idle for 40 minutes'
+ok "hc send strips HC_TERMINAL_ID" not_logged 'LEAKED_HC_TERMINAL_ID'
 ok "the nudge names the labels that stop it" logged 'hc label t7 watch=waits'
 ok "the nudge count goes up" logged '^label t7 watch.nudges=1$'
 # A dry run says so and sends nothing.
@@ -162,7 +167,7 @@ fg=$(jq -nc '{state:"live", cwd:"/shell", foreground:{argv:["claude","--permissi
 STUB_GET=$fg watch handover "$T/handoff.md" t7
 ok "a handover dry run starts nothing" not_logged '^run'
 STUB_GET=$fg watch handover "$T/handoff.md" t7 --apply
-ok "handover starts the fresh session as the lead, with only the new handoff" logged "^run --json --bg --no-parent --cwd /repo --label watch=on --label lead=1 --label herdr.space=sp1 --label herdr.tab=tb1 --label lead.from=t7 -- claude --permission-mode x Continue the work from the handoff at $T/handoff.md. Read it first. This session is on the practice watch.$"
+ok "handover starts the fresh session as the lead, with only the new handoff" logged "^run --json --bg --no-parent --cwd /repo --label watch=on --label lead=1 --label watch.gen=1 --label herdr.space=sp1 --label herdr.tab=tb1 --label lead.from=t7 -- claude --permission-mode x Continue the work from the handoff at $T/handoff.md. Read it first. This session is on the practice watch.$"
 ok "handover takes the old session off the watch and the lead, and marks it old" logged '^label t7 watch= watch.nudges= watch.alerted= watch.handoff= lead= watch.old=1$'
 # The old session's workers, and those that already reported to it, now report to the fresh one (#331).
 STUB_LS_LIVE='{"terminals":[{"address":"t9","parent":"t7"},{"address":"t5","parent":"t3"}]}' STUB_LS_LEADTO='{"terminals":[{"address":"t4"}]}' \
@@ -177,7 +182,7 @@ ok "a failed start says so" grep -q 'did not start the fresh session' "$T/out"
 # prompt that starts with - broke the 09:03 handover of 13 Nov: claude read it as an unknown option and exited.
 launched=$(jq -nc '{state:"live", foreground:{argv:["claude","--model","sonnet","--permission-mode","bypassPermissions","--resume","abc-123","Plan Sitrep Live as a program.","- The spec (draft 4): x"], cwd:"/repo"}, labels:{}}')
 STUB_GET=$launched STUB_GET_t8='{"state":"live"}' watch handover "$T/handoff.md" t7 --apply
-ok "handover keeps the options and their values, and drops the old prompt and the resume" logged "^run --json --bg --no-parent --cwd /repo --label watch=on --label lead=1 --label lead.from=t7 -- claude --model sonnet --permission-mode bypassPermissions Continue the work from the handoff at $T/handoff.md. Read it first. This session is on the practice watch.$"
+ok "handover keeps the options and their values, and drops the old prompt and the resume" logged "^run --json --bg --no-parent --cwd /repo --label watch=on --label lead=1 --label watch.gen=1 --label lead.from=t7 -- claude --model sonnet --permission-mode bypassPermissions Continue the work from the handoff at $T/handoff.md. Read it first. This session is on the practice watch.$"
 STUB_GET=$launched STUB_GET_t8='{"state":"finished","exit_code":1}' STUB_READ="error: unknown option '- The spec'" watch handover "$T/handoff.md" t7 --apply
 ok "a fresh session that dies at start leaves the old session on the watch" not_logged '^label t7'
 ok "a fresh session that dies at start says so, with what it said" grep -q "did not stay up.*t7 stays on the watch" "$T/out"
@@ -218,7 +223,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   sleep 0.5
 done
 ok "handover stops a leftover shell" grep -q "stopped $B: " "$T/out2"
-ok "handover stops the shell, its child and its grandchild" bash -c 'for p; do ! kill -0 "$p" 2>/dev/null || exit 1; done' _ "$B" "$BS" "$BG"
+ok "handover stops the shell, its child and its grandchild" bash -c 'for p; do st=$(ps -o stat= -p "$p" 2>/dev/null | tr -d " "); [[ -z $st || $st == Z* ]] || exit 1; done' _ "$B" "$BS" "$BG"
 ok "handover keeps a --keep tree" kill -0 "$A" "$AS"
 ok "handover leaves an unrelated process alone" kill -0 "$U"
 ok "handover leaves its own shell running" test -e "$T/c.done"
@@ -226,11 +231,26 @@ pkill -P "$A"
 pkill -P "$AGENT"
 kill "$A" "$AGENT" "$U" 2>/dev/null || true
 
+# Handover generation cap: WATCH_MAX_HANDOVERS (default 3) stops unbounded handover loops.
+rm -f "$T/alerts"
+STUB_READ=$(screen 260) STUB_GET=$(get live working 5 '{"watch.gen":"3"}') watch pass --apply
+ok "pass alerts max-handovers instead of asking for another handoff" not_logged '^send'
+ok "pass fires one max-handovers alert" alerts 1
+ok "pass records watch.alerted=max-handovers@3" logged '^label t7 watch.alerted=max-handovers@3$'
+STUB_READ=$(screen 260) STUB_GET=$(get live working 5 '{"watch.gen":"3","watch.alerted":"max-handovers@3"}') watch pass --apply
+ok "max-handovers alert fires only once" alerts 1
+capped=$(jq -nc '{state:"live", foreground:{argv:["claude"], cwd:"/repo"}, labels:{"watch.gen":"3"}}')
+STUB_GET=$capped watch handover "$T/handoff.md" t7 --apply
+ok "handover --apply refuses at generation cap" not_logged '^run'
+ok "handover --apply refusal names the cap" grep -q 'handover generation 3 reached cap 3' "$T/out"
+STUB_GET=$capped STUB_GET_t8='{"state":"live"}' watch handover "$T/handoff.md" t7 --force --apply
+ok "handover --apply --force overrides the cap and bumps watch.gen" logged '--label watch.gen=4'
+
 # Pi leads. Pi's options differ: a value option keeps its value, a resume option goes with its id, and an option Pi is not
 # known to take (an extension's) refuses the handover. Its tool shells look like its other children, so none is stopped.
 pi_argv() { jq -nc --argjson a "$1" --argjson p "${2:-null}" '{state:"live", foreground:{argv:$a, cwd:"/repo", pid:$p}, labels:{}}'; }
 STUB_GET=$(pi_argv '["/x/pi","--model","m","-c","--session","abc","--no-session","Old prompt","- a line"]') STUB_GET_t8='{"state":"live"}' watch handover "$T/handoff.md" t7 --apply
-ok "a Pi handover keeps its options and values, drops the resume and the old prompt" logged "^run --json --bg --no-parent --cwd /repo --label watch=on --label lead=1 --label lead.from=t7 -- /x/pi --model m --no-session Continue the work from the handoff at $T/handoff.md. Read it first. This session is on the practice watch.$"
+ok "a Pi handover keeps its options and values, drops the resume and the old prompt" logged "^run --json --bg --no-parent --cwd /repo --label watch=on --label lead=1 --label watch.gen=1 --label lead.from=t7 -- /x/pi --model m --no-session Continue the work from the handoff at $T/handoff.md. Read it first. This session is on the practice watch.$"
 STUB_GET=$(pi_argv '["/x/pi","--pstack-depth","2"]') watch handover "$T/handoff.md" t7 --apply
 ok "a Pi handover with an option Pi is not known to take is refused, naming it" grep -q 'option --pstack-depth is not one' "$T/out"
 ok "a refused Pi handover says the old session stays" grep -q 't7 stays on the watch' "$T/out"
@@ -262,38 +282,61 @@ ok "a dry run says what it would close" grep -q 't5: would close' "$T/out"
 # on, waits and off set the labels on the named terminal.
 watch on t7
 ok "on watches, resets the counts and marks the lead" logged '^label t7 watch=on watch.nudges=0 watch.alerted= watch.handoff= lead=1 watch.old= watch.pid=$'
-watch waits t7
+rm -f "$T/alerts"
+STUB_GET=$(get live "done" 5 '{"watch":"waits"}') watch waits t7
 ok "waits stops the nudges" logged '^label t7 watch=waits$'
+ok "waits alerts once when WATCH_ALERT_CMD is set" alerts 1
+wkey=$(grep -o 'watch.alerted=waits@[^ ]*' "$T/log" | head -1 | cut -d= -f2)
+ok "waits records watch.alerted=waits@<status_ms>" test -n "$wkey"
+# pass alerts once for watch=waits terminals not yet alerted, and stays quiet once alerted.
+rm -f "$T/alerts"
+LS='{"terminals":[]}' STUB_LS_WAITS='{"terminals":[{"address":"t7"}]}' STUB_GET=$(get live "done" 5 '{"watch":"waits"}') watch pass --apply
+ok "pass alerts a watch=waits terminal once" alerts 1
+ok "pass records waits@<status_ms> alert label" logged "^label t7 watch.alerted=$wkey$"
+LS='{"terminals":[]}' STUB_LS_WAITS='{"terminals":[{"address":"t7"}]}' STUB_GET=$(get live "done" 5 "{\"watch\":\"waits\",\"watch.alerted\":\"$wkey\"}") watch pass --apply
+ok "pass does not re-alert an already alerted watch=waits terminal" alerts 1
 watch off t7
 ok "off sets watch=off, so a pass does not watch it again, and keeps the lead" logged '^label t7 watch=off watch.nudges= watch.alerted= watch.handoff=$'
 
-# A pass watches each live top-level agent session that has no watch label, as the lead. One that opted out (watch=off), a
-# worker (it has a parent), a plain shell and an old session are left alone.
+# status prints a clean status string and nudge count instead of a raw JSON object.
+LS='{"terminals":[{"address":"t7","state":"live","status":{"state":"idle"},"labels":{"watch":"on","watch.nudges":"3"},"cwd":"/repo"}]}' \
+  STUB_LS_WAITS='{"terminals":[{"address":"t8","state":"live","status":"working","labels":{"watch":"waits"},"cwd":"/repo2"}]}' \
+  watch status
+ok "status formats object status and nudge count" grep -q $'^t7\twatch=on\tlive\tidle\tnudges=3\t/repo$' "$T/out"
+ok "status formats string status and default nudge count" grep -q $'^t8\twatch=waits\tlive\tworking\tnudges=0\t/repo2$' "$T/out"
+
+# Auto-adoption is opt-in (WATCH_AUTO_ADOPT=0 by default): unlabelled panes are left alone unless WATCH_AUTO_ADOPT=1.
+# With WATCH_AUTO_ADOPT=1, a pass watches each live top-level claude or pi session that has no watch label, as the lead.
+# One that opted out (watch=off), a worker (it has a parent), a plain shell, a codex session and an old session are left alone.
 term() { jq -nc --arg a "$1" --arg p "$2" --arg prog "$3" --argjson l "$4" --arg pid "${5-}" '{address:$a, state:"live", parent:(if $p == "" then null else $p end), foreground:({argv:[$prog, "--x"]} + (if $pid == "" then {} else {pid:($pid | tonumber)} end)), status:{state:"working"}, labels:$l}'; }
-export STUB_LS_LIVE='{"terminals":[{"address":"a1"},{"address":"a2"},{"address":"a3"},{"address":"a4"},{"address":"a5"},{"address":"a6"},{"address":"a7"},{"address":"a8"}]}'
-export STUB_GET_a1 STUB_GET_a2 STUB_GET_a3 STUB_GET_a4 STUB_GET_a5 STUB_GET_a6 STUB_GET_a7 STUB_GET_a8
+export STUB_LS_LIVE='{"terminals":[{"address":"a1"},{"address":"a2"},{"address":"a3"},{"address":"a4"},{"address":"a5"},{"address":"a6"},{"address":"a7"},{"address":"a8"},{"address":"a9"}]}'
+export STUB_GET_a1 STUB_GET_a2 STUB_GET_a3 STUB_GET_a4 STUB_GET_a5 STUB_GET_a6 STUB_GET_a7 STUB_GET_a8 STUB_GET_a9
 STUB_GET_a1=$(term a1 "" /opt/claude/claude '{}')
 STUB_GET_a2=$(term a2 "" claude '{"watch":"off"}')
 STUB_GET_a3=$(term a3 t1 claude '{}')
 STUB_GET_a4=$(term a4 "" /usr/bin/bash '{}')
-STUB_GET_a5=$(term a5 "" codex '{"watch.old":"1"}')
+STUB_GET_a5=$(term a5 "" claude '{"watch.old":"1"}')
 # The label belongs to the pane: an agent restarted there (a new pid) is not bound by the old session's watch=off.
 STUB_GET_a6=$(term a6 "" claude '{"watch":"off","watch.pid":"100"}' 200)
 STUB_GET_a7=$(term a7 "" claude '{"watch":"off","watch.pid":"200"}' 200)
 STUB_GET_a8=$(term a8 "" claude '{"watch":"waits"}' 300)
-STUB_GET=$(get live working 1) watch pass
+STUB_GET_a9=$(term a9 "" codex '{}')
+STUB_GET=$(get live working 1) watch pass --apply
+ok "default WATCH_AUTO_ADOPT=0 leaves unlabelled panes alone" not_logged '^label a[1-9] '
+WATCH_AUTO_ADOPT=1 STUB_GET=$(get live working 1) watch pass
 ok "a dry run says it would watch a new top-level session" grep -q 'a1: would watch it as the lead' "$T/out"
 ok "a dry run sets no label" not_logged '^label'
-STUB_GET=$(get live working 1) watch pass --apply
+WATCH_AUTO_ADOPT=1 STUB_GET=$(get live working 1) watch pass --apply
 ok "a new top-level agent session is watched as the lead" logged '^label a1 watch=on watch.nudges=0 watch.alerted= watch.handoff= lead=1 watch.pid=$'
 ok "an opted-out session, a worker, a shell and an old session are not" not_logged '^label a[2-5] '
 ok "an agent restarted in an opted-out pane is watched, with its own pid" logged '^label a6 watch=on watch.nudges=0 watch.alerted= watch.handoff= lead=1 watch.pid=200$'
 ok "the same agent that opted out stays out" not_logged '^label a7 '
 ok "a labelled pane with no pid gets the current one and keeps its label" logged '^label a8 watch.pid=300$'
-unset STUB_LS_LIVE STUB_GET_a1 STUB_GET_a2 STUB_GET_a3 STUB_GET_a4 STUB_GET_a5 STUB_GET_a6 STUB_GET_a7 STUB_GET_a8
+ok "a top-level codex session is not auto-adopted" not_logged '^label a9 '
+unset STUB_LS_LIVE STUB_GET_a1 STUB_GET_a2 STUB_GET_a3 STUB_GET_a4 STUB_GET_a5 STUB_GET_a6 STUB_GET_a7 STUB_GET_a8 STUB_GET_a9
 
-# A pass watches a live top-level Pi session too.
-STUB_LS_LIVE='{"terminals":[{"address":"p1"}]}' STUB_GET=$(get live working 1) STUB_GET_p1=$(term p1 "" /opt/pi/pi '{}') watch pass --apply
+# A pass watches a live top-level Pi session too when WATCH_AUTO_ADOPT=1.
+WATCH_AUTO_ADOPT=1 STUB_LS_LIVE='{"terminals":[{"address":"p1"}]}' STUB_GET=$(get live working 1) STUB_GET_p1=$(term p1 "" /opt/pi/pi '{}') watch pass --apply
 ok "a top-level Pi session is watched as the lead" logged '^label p1 watch=on watch.nudges=0 watch.alerted= watch.handoff= lead=1 watch.pid=$'
 
 # watcherctl: a dry run writes nothing; install writes both units for the release export and refuses without it; uninstall removes them.
@@ -312,7 +355,7 @@ ok "install leaves linger alone when it is already on" not_logged '^enable-linge
 ok "the service runs the release export" grep -qF "ExecStart=$T/runner/current/watcher/practice-watch pass --apply" "$T/units/practice-watch.service"
 ok "the service fetches and checks out nothing" lacks ExecStartPre "$T/units/practice-watch.service"
 RUNNER="$T/none" ctl install --apply && rc=0 || rc=$?
-ok "install refuses when the release export is missing, and names the install" grep -q 'no release export.*install.ts' "$T/out"
+ok "install refuses when the watcher binary is missing" grep -q 'watcher binary not found' "$T/out"
 ok "a refused install exits 1" test "$rc" = 1
 ok "install writes the timer" grep -q '^OnUnitActiveSec=5min$' "$T/units/practice-watch.timer"
 ctl install --apply

@@ -1,6 +1,6 @@
 ---
 name: house-dotnet
-description: "The house rules for C# and .NET. Use when you write, review or set up C# code: ASP.NET Core minimal API endpoints, EF Core, Aspire, TUnit tests, analyzers, .editorconfig, NuGet packages and Directory.Packages.props, or a .NET solution; or when a C# change brings in repositories, Moq, xUnit, FluentAssertions, Task.WhenAll fan-out or a bare resilience handler. Covers ErrorOr with TypedResults, Vogen, slices with Scrutor decorators, named query filters, Testcontainers, the analyzer set, central package management and lock files. Not for language-neutral design questions."
+description: "House C# and .NET rules for ASP.NET Core minimal APIs, EF Core, Aspire, TUnit, analyzers, and NuGet/CPM. Covers ErrorOr, Vogen, Scrutor slices, named query filters, Testcontainers, and lock files. Not for language-neutral design."
 metadata:
   author: "Komputa"
   version: "0.1"

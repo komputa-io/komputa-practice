@@ -1,24 +1,23 @@
 #!/usr/bin/env python3
-"""Check process/playbooks.toml, the source of the prompt nudges and the process docs.
+"""Check and generate outputs from process/playbooks.toml and process/skills.toml.
 
     scripts/playbooks.py check [--skills-root DIR ...]
     scripts/playbooks.py pages OUTDIR     # one docs page for each scenario, plus an index
-    scripts/playbooks.py nudge FILE       # the keyword rules the prompt nudge reads (adapters/pi/nudge-rules.json)
-    scripts/playbooks.py agents OUTDIR    # one pstack project playbook for each scenario that has anchored steps
+    scripts/playbooks.py nudge FILE       # keyword rules for Antigravity, Pi & Claude prompt nudges
+    scripts/playbooks.py agents OUTDIR    # optional pstack project playbooks for anchored steps
     scripts/playbooks.py skills FILE      # the skills page, by role, from process/skills.toml
+    scripts/playbooks.py usage            # JSON map of skill -> playbook links
 
-Fails (exit 1) on a malformed scenario, an id used twice, a skill in a step that [covered] or [standalone]
-also claims (their keys are fnmatch globs), a `pstack` stem with no poteto-mode/playbooks/<stem>.md in the
-pstack skills root, and, when installed skills can be found, a step that names a skill that is not installed.
-Also fails when a skill that a step names has no entry in process/skills.toml (role, value, how, when, example), when
-an entry has an empty field or a role that is not in ROLES, and when an entry is for a skill that no step names.
-Lists, and does not fail on, each installed skill that no step names and that [covered] and [standalone]
-do not claim: that list is the skills the playbooks do not advertise yet. `plugin:skill` is matched on `skill`.
-With no installed skill to read (a CI container) it checks the structure and says so.
-`check` also fails when the pstack project playbooks committed in the template differ from what `agents` writes,
-and, when pstack's check-playbooks.mjs and node are found, when that script rejects them.
-Skill roots: --skills-root (repeatable), else PLAYBOOK_SKILL_ROOTS (colon-separated), else the
-operator's usual places. A root holds `<skill>/SKILL.md`.
+Fails (exit 1) on:
+- a malformed scenario or duplicate id
+- a skill named in a step that is also claimed in [covered] or [standalone]
+- a skill named in a step that is missing from bundled/installed skill roots
+- a skill named in a step with no entry in process/skills.toml (or an orphan/incomplete entry)
+- a `pstack` stem missing from an installed poteto-mode playbooks directory
+- drift in adapters/pi/nudge-rules.json or template .agents/playbooks/
+
+Skill roots: --skills-root (repeatable), else PLAYBOOK_SKILL_ROOTS (colon-separated),
+else this repo's `skills/` directory plus standard Antigravity/Pi/Claude/agent skill dirs.
 """
 
 from __future__ import annotations
@@ -35,6 +34,7 @@ import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
+SKILLS_DIR = HERE / "skills"
 NUDGE_FILE = Path(
     os.environ.get("PLAYBOOK_NUDGE_FILE") or HERE / "adapters" / "pi" / "nudge-rules.json"
 )
@@ -50,11 +50,19 @@ SKILLS_SOURCE = Path(os.environ.get("PLAYBOOK_SKILLS") or HERE / "process" / "sk
 ROLES = ("Shaper", "Architect", "Designer", "Developer", "DevOps", "Reviewer", "Any role")
 SKILL_FIELDS = ("role", "value", "how", "when", "example")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-DEFAULT_ROOTS = (
-    "~/.agents/skills",
-    "~/.pi/agent/skills",
-    "~/.pi/agent/git/github.com/michael-denyer/pstack-claude/plugins/pstack/skills",
-)
+
+
+def default_roots() -> list[str]:
+    roots = [
+        str(SKILLS_DIR),
+        "~/.gemini/config/skills",
+        "~/.agents/skills",
+        "~/.pi/agent/skills",
+        "~/.claude/skills",
+    ]
+    if pstack := os.environ.get("PSTACK_SKILLS_DIR"):
+        roots.append(pstack)
+    return roots
 
 
 def skill_names(roots: list[Path]) -> set[str]:
@@ -68,9 +76,6 @@ def skill_names(roots: list[Path]) -> set[str]:
 
 def bare(skill: str) -> str:
     return skill.split(":")[-1]
-
-
-SKILLS_DIR = Path(__file__).resolve().parent.parent / "skills"
 
 
 def skill_link(skill: str) -> str:
@@ -127,6 +132,10 @@ def structure_errors(data: dict) -> list[str]:
             errors.append(f"{sid}: needs steps, each with a `do`")
     if not seen:
         errors.append("no scenario")
+    covered = set(data.get("covered", {}).keys())
+    standalone = set(data.get("standalone", {}).keys())
+    for dup in sorted(covered & standalone):
+        errors.append(f"{dup!r} is listed in both [covered] and [standalone]")
     return errors
 
 
@@ -187,12 +196,7 @@ def check(
     """Return (errors, unclaimed skills)."""
     errors = structure_errors(data) + pstack_errors(data, list(pstack_dirs))
     errors += skill_doc_errors(data, skills) if skills is not None else []
-    named = {
-        bare(n)
-        for s in data.get("scenario", [])
-        for st in s.get("step", [])
-        for n in [*([st["skill"]] if "skill" in st else []), *st.get("also", [])]
-    }
+    named = named_skills(data)
     claims = {**data.get("covered", {}), **data.get("standalone", {})}
     errors += [
         f"{n} is both in a scenario and in [covered] or [standalone]"
@@ -242,7 +246,7 @@ def scenario_page(s: dict, order: int) -> str:
         tier = s.get("pstack_min_tier", 2)
         lines += [
             "",
-            f"When pstack runs the work (tier {tier} and up), it follows its `{s['pstack']}` playbook. The steps above add what pstack lacks.",
+            f"When optional pstack is enabled (tier {tier} and up), it extends its `{s['pstack']}` playbook with the steps above.",
         ]
     if "done_check" in s:
         lines += [
@@ -260,7 +264,7 @@ def step_text(st: dict) -> str:
 
 
 def agent_playbook(s: dict) -> str | None:
-    """The pstack project playbook for a scenario, or None when no step is anchored."""
+    """The optional pstack project playbook for a scenario, or None when no step is anchored."""
     changes = [
         f'- **{"After" if "after" in st else "Before"}** "{st.get("after") or st["before"]}"\n  {step_text(st)}'
         for st in s.get("step", [])
@@ -279,13 +283,16 @@ def agent_playbook(s: dict) -> str | None:
 
 
 def agent_files(data: dict) -> dict[str, str]:
-    files = {f"{s['id']}.md": text for s in data.get("scenario", []) if (text := agent_playbook(s))}
-    return files
+    return {f"{s['id']}.md": text for s in data.get("scenario", []) if (text := agent_playbook(s))}
 
 
 def write_agents(data: dict, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    for name, text in agent_files(data).items():
+    want = agent_files(data)
+    for stale in list(out.glob("*.md")):
+        if stale.name not in want:
+            stale.unlink()
+    for name, text in want.items():
         (out / name).write_text(text)
 
 
@@ -299,15 +306,13 @@ def agents_drift(data: dict) -> list[str]:
     ]
 
 
-def pstack_check_errors(project: Path) -> list[str]:
-    """Run pstack's own check-playbooks.mjs on a project, when node and the script are there."""
+def pstack_check_errors(project: Path, pstack_dirs: list[Path]) -> list[str]:
+    """Run pstack's own check-playbooks.mjs if present next to any discovered pstack playbooks dir."""
     script = next(
-        iter(
-            Path(
-                "~/.pi/agent/git/github.com/michael-denyer/pstack-claude/plugins/pstack/skills/poteto-mode/scripts"
-            )
-            .expanduser()
-            .glob("check-playbooks.mjs")
+        (
+            cand
+            for d in pstack_dirs
+            if (cand := d.parent / "scripts" / "check-playbooks.mjs").is_file()
         ),
         None,
     )
@@ -320,7 +325,7 @@ def pstack_check_errors(project: Path) -> list[str]:
 
 
 def nudge_rules(data: dict) -> str:
-    """The rules the prompt nudge reads: for each scenario its triggers, tier, check question and the skills of its steps."""
+    """Keyword rules for prompt nudges: every scenario's triggers, tier, check question, and all its skills."""
     rules = []
     for s in data.get("scenario", []):
         names = [
@@ -335,7 +340,7 @@ def nudge_rules(data: dict) -> str:
                 "tier": s["tier"],
                 "triggers": s["triggers"],
                 "done_check": s.get("done_check", ""),
-                "skills": list(dict.fromkeys(names))[:5],
+                "skills": list(dict.fromkeys(names)),
             }
         )
     return json.dumps(rules, indent=1) + "\n"
@@ -357,7 +362,7 @@ def write_pages(data: dict, out: Path) -> None:
         (out / f"{s['id']}.md").write_text(scenario_page(s, order))
         rows.append(f"| [{s['title']}](/guides/playbooks/{s['id']}) | {s['why']} |")
     head = '---\ntitle: "Playbooks"\ndescription: "What to do, step by step, for each kind of work."\nsidebar:\n  order: 0\n---\n'
-    body = f"\n{GENERATED}\n\nEach playbook lists the steps that the practice adds to the work, and the skill for each step.\n\n| Playbook | What a mistake costs |\n|---|---|\n"
+    body = f"\n{GENERATED}\n\nEach playbook lists the steps that the practice adds to the work, and the bundled skill for each step.\n\n| Playbook | What a mistake costs |\n|---|---|\n"
     (out / "index.md").write_text(head + body + "\n".join(rows) + "\n")
 
 
@@ -372,19 +377,21 @@ def used_in(entries: list[tuple[dict, int, dict]]) -> str:
     )
 
 
-SKILLS_INTRO = """A skill is a folder with a `SKILL.md` file. It tells your agent how to do one kind of job well. The agent loads a skill when your request matches the skill's description, and follows it. This page says, for each skill that a playbook names, what you get, how it works, when to use it and an example.
+SKILLS_INTRO = """A skill is a folder with a `SKILL.md` file that teaches your agent how to do one class of engineering work well. Antigravity, Pi, and Claude Code load a skill automatically when your request matches its description, or you can invoke it by name.
 
-To start a skill yourself, name it. In Pi, type `/skill:<name>`. In Claude Code, type `/<name>`, or `/pstack:<name>` for a pstack skill. A skill marked **You start it** never loads alone: you must type its command.
+- **Antigravity:** mention the skill name (or `/plan`, `/grill-me`, `/goal` for built-in workflows).
+- **Pi:** `/skill:<name>`.
+- **Claude Code:** `/<name>`.
 
-The skills are in groups by [role](/explanation/roles). The practice's own skills (`house-*`, `herdr`, `practice-help`, `standards-feedback`) also have a full page on the [skills reference](/reference/skills)."""
+The skills are grouped by [role](/explanation/roles). All bundled practice skills (`house-*`, `briefing`, `herdr`, `practice-help`, `standards-feedback`) are also indexed on the [skills reference](/reference/skills)."""
 
 
 def skill_entry(name: str, key: str, e: dict, uses: list[tuple[dict, int, dict]], own: bool) -> str:
     notes = []
     if e.get("slash_only"):
-        notes.append("**You start it.** The agent does not load it alone.")
+        notes.append("**Invoke explicitly.** The agent does not load it automatically.")
     if ":" in key:
-        notes.append(f"Part of pstack. Start it with `/{key}`.")
+        notes.append(f"Optional pstack skill (`/{key}`).")
     if own:
         notes.append(f"Full rules: [{name} on the skills reference](/reference/skills#{name}).")
     lines = [f"### `{name}`", ""]
@@ -401,7 +408,11 @@ def skill_entry(name: str, key: str, e: dict, uses: list[tuple[dict, int, dict]]
         "",
         "```text",
         *(
-            [f"Pi:          /skill:{name} {e['example']}", f"Claude Code: /{name} {e['example']}"]
+            [
+                f"Antigravity: Use {name}: {e['example']}",
+                f"Pi:          /skill:{name} {e['example']}",
+                f"Claude Code: /{name} {e['example']}",
+            ]
             if e.get("slash_only")
             else [e["example"]]
         ),
@@ -419,7 +430,7 @@ def skill_entry(name: str, key: str, e: dict, uses: list[tuple[dict, int, dict]]
 
 
 def skills_page(data: dict, skills: dict) -> str:
-    """Every skill the playbooks name, grouped by role, with what it gives, how, when, an example and the steps that use it."""
+    """Every skill the playbooks name, grouped by role."""
     usage = skill_usage(data)
     keys = {bare(k): k for k in skills.get("skill", {})}
     entries = skill_entries(skills)
@@ -444,7 +455,7 @@ def skills_page(data: dict, skills: dict) -> str:
     return (
         f"{head}\n{generated}\n\n{SKILLS_INTRO}\n\n"
         + "\n".join(sections)
-        + "\n## Skills that no step names\n\nThese are claimed on purpose. Each row says why a playbook does not list it.\n\n"
+        + "\n## Skills outside scenario steps\n\nThese are claimed intentionally rather than attached to one scenario.\n\n"
         "| Skill | Why |\n|---|---|\n" + rows + "\n"
     )
 
@@ -479,7 +490,7 @@ def main(argv: list[str]) -> int:
     roots = [a for i, a in enumerate(argv) if i and argv[i - 1] == "--skills-root"]
     if not roots:
         env = os.environ.get("PLAYBOOK_SKILL_ROOTS")
-        roots = env.split(":") if env else list(DEFAULT_ROOTS)
+        roots = env.split(":") if env else default_roots()
     installed = skill_names([p for r in roots if (p := Path(r).expanduser()).is_dir()])
     data = tomllib.loads(SOURCE.read_text())
     pstack_dirs = [
@@ -492,7 +503,7 @@ def main(argv: list[str]) -> int:
     if AGENTS_DIR.is_dir() and pstack_dirs:
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(AGENTS_DIR, Path(tmp) / ".agents" / "playbooks")
-            errors += pstack_check_errors(Path(tmp))
+            errors += pstack_check_errors(Path(tmp), pstack_dirs)
     for e in errors:
         print(f"playbooks: {e}", file=sys.stderr)
     if not pstack_dirs:

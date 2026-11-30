@@ -68,11 +68,17 @@ pr_close() {
 }
 
 auto_merge() {
-  local base required
+  local base required rules_required
   check
   base=$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)
-  required=$(gh api "repos/{owner}/{repo}/branches/$base" --jq '.protection.required_status_checks.contexts | length')
-  [[ "$required" =~ ^[1-9][0-9]*$ ]] || die "$base requires no status checks, so auto-merge is not set"
+  required=$(gh api "repos/{owner}/{repo}/branches/$base" --jq '.protection.required_status_checks.contexts | length' 2>/dev/null || echo 0)
+  if [[ ! "$required" =~ ^[1-9][0-9]*$ ]]; then
+    # Also honour GitHub Repository Rulesets (which do not populate legacy .protection).
+    rules_required=$(gh api "repos/{owner}/{repo}/rules/branches/$base" \
+      --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]?] | length' 2>/dev/null || echo 0)
+    required=$rules_required
+  fi
+  [[ "$required" =~ ^[1-9][0-9]*$ ]] || die "$base requires no status checks (branch protection or ruleset), so auto-merge is not set"
   gh pr merge "$1" --auto --merge --match-head-commit "$2"
 }
 
