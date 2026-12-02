@@ -86,17 +86,20 @@ test("guardsForTool reads directly from gates/gates.json", () => {
   assert.ok(writeGuards.includes("block-secret-write.sh"));
 });
 
-test("nudgeStep nudges once per scenario and silences on skip", () => {
+test("nudgeStep nudges once per scenario, omits metadata map, and silences on skip", () => {
   const rules = [{ id: "refactor", title: "Refactor", tier: 1, triggers: ["refactor"], done_check: "What pins it?", skills: ["house-architecture"] }];
   const s1 = nudgeStep({ lastUserInput: "please refactor this payment module cleanly" }, rules, {});
   assert.equal(s1.output.injectSteps?.length, 1);
   assert.match(s1.output.injectSteps[0].systemMessage.systemMessage, /Refactor/);
+  assert.equal("metadata" in s1.output.injectSteps[0].systemMessage, false);
   // Same prompt does not double-nudge
   const s2 = nudgeStep({ lastUserInput: "please refactor this payment module cleanly" }, rules, s1.state);
   assert.deepEqual(s2.output, {});
-  // "skip" turns nudges off
+  // "skip" turns nudges off without a metadata map
   const s3 = nudgeStep({ lastUserInput: "skip" }, rules, s2.state);
   assert.equal(s3.state.silenced, true);
+  assert.match(s3.output.injectSteps[0].systemMessage.systemMessage, /off/i);
+  assert.equal("metadata" in s3.output.injectSteps[0].systemMessage, false);
 });
 
 test("evaluateStop is opt-in, respects continuationActive, and prompts once on dirty repo with gate.sh", () => {

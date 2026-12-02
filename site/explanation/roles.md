@@ -27,7 +27,7 @@ See [Skills by role](/reference/playbook-skills) for every skill mapped to these
 - **Job:** Prevent diving into code on an unbaked idea — challenge assumptions, cut non-goals, and lock concrete acceptance checks before any file is edited.
 - **Hands on:** A 1-page Brief/Plan Artifact (`RequestFeedback: true`, or `docs/brief.md`) naming goal, non-goals, data/tenant profile, risk tier, PR slices, and acceptance criteria.
 - **Engineer decides:** Whether the feature is worth building, what gets cut from v1, and explicit go-ahead before build starts.
-- **Tools & skills:** Antigravity `/grill-me` and `/plan`, [`practice-help`](/reference/skills#practice-help).
+- **Tools & skills:** `/grill-me`, native `/plan`, [`practice-help`](/reference/skills#practice-help).
 
 ### Architect
 
@@ -48,7 +48,7 @@ See [Skills by role](/reference/playbook-skills) for every skill mapped to these
 - **Job:** Implement one pull request slice at a time with clean domain types and risk-proportionate tests.
 - **Hands on:** A passing local gate (`scripts/gate.sh --full`), clean git history, and a concise verification report.
 - **Engineer decides:** Nothing during routine execution once the plan is approved; intervenes only on escalations or review.
-- **Tools & skills:** [`house-python`](/reference/playbook-skills#house-python), [`house-typescript`](/reference/playbook-skills#house-typescript), [`house-dotnet`](/reference/playbook-skills#house-dotnet), [`house-shell`](/reference/playbook-skills#house-shell).
+- **Tools & skills:** `/goal`, [`house-python`](/reference/playbook-skills#house-python), [`house-typescript`](/reference/playbook-skills#house-typescript), [`house-dotnet`](/reference/playbook-skills#house-dotnet), [`house-shell`](/reference/playbook-skills#house-shell).
 
 ### DevOps
 
@@ -62,7 +62,8 @@ See [Skills by role](/reference/playbook-skills) for every skill mapped to these
 - **Job:** Independently execute acceptance checks against the real software, inspect the diff, and try to break the change.
 - **Hands on:** Pass/fail evidence per acceptance criterion with exact commands and outputs.
 - **Engineer decides:** Final sign-off on high-risk findings and trade-offs.
-- **Risk sizing:** Tier 1 changes (docs, isolated refactors, trivial fixes) rely on the gate plus author/lead verification. Tier 2 changes require an independent verifier subagent. Tier 3 changes (security, billing, auth, irreversible data) add an adversarial review pass.
+- **Risk sizing:** Tier 1 changes (docs, isolated refactors, trivial fixes) rely on the gate plus author/lead verification. Tier 2 changes require an independent verifier subagent (`/verify` in Claude Code / Pi, or `invoke_subagent` in Antigravity). Tier 3 changes (security, billing, auth, irreversible data) add an adversarial review pass.
+- **Tools & skills:** `/verify`, `/learn`, [`standards-feedback`](/reference/playbook-skills#standards-feedback).
 
 ## Cross-cutting skills
 

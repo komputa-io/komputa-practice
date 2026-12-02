@@ -20,15 +20,17 @@ import tempfile
 from pathlib import Path
 
 LIGHT_TO_DARK = {
-    "F4F3EF": "111111",  # paper
-    "FFFFFF": "1C1C1B",  # paper-2, surface
-    "111111": "F4F3EF",  # ink
-    "5E5E5A": "A3A39E",  # muted, soft
-    "DDDBD5": "2E2E2C",  # rule
-    "8A8883": "6B6A66",  # rule-solid
-    "C2410C": "FF5A1F",  # accent-text
+    "F6F4EF": "121513",  # paper
+    "FDFCF9": "1A1E1B",  # surface
+    "121411": "F3F0EA",  # ink
+    "52554E": "A1A69D",  # muted
+    "DFDDD6": "2B302C",  # line
+    "767970": "7B8077",  # structural stroke / zone
+    "C8C5BC": "3C423D",  # line-strong
+    "AD3D1A": "E8704A",  # accent-text
+    "C84B24": "D95B34",  # accent
 }
-ON_ACCENT = ".on-accent { fill: #111111 !important; }"
+ON_ACCENT = ".on-accent { fill: #121411 !important; }"
 SCALE = 2
 
 

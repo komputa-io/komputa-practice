@@ -58,8 +58,7 @@ export function nudgeStep(input, rules, state) {
         injectSteps: [
           {
             systemMessage: {
-              systemMessage: "",
-              metadata: { user_markdown: "Playbook nudges are off for this conversation." },
+              systemMessage: "Playbook nudges are off for this conversation.",
             },
           },
         ],
@@ -79,6 +78,8 @@ export function nudgeStep(input, rules, state) {
   ]
     .filter(Boolean)
     .join("\n");
+  // Emit plain systemMessage without a string-valued metadata map: Antigravity's
+  // hook proto scrubber panics with "cannot convert string to message" on metadata maps.
   return {
     state: next,
     output: {
@@ -86,7 +87,6 @@ export function nudgeStep(input, rules, state) {
         {
           systemMessage: {
             systemMessage: msg,
-            metadata: { user_markdown: `**Komputa Playbook — ${rule.title} (Tier ${rule.tier})**\n${rule.done_check || ""}` },
           },
         },
       ],

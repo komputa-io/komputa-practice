@@ -7,7 +7,7 @@ sidebar:
 
 ## Which agent should I use?
 
-**Antigravity** is the primary client for Komputa Practice: it ships a native plugin (`adapters/antigravity/`), built-in Terminal Sandbox isolation, native subagents, and workflows (`/grill-me`, `/plan`, `/goal`, `/schedule`). **Pi** (`adapters/pi/`) and **Claude Code** (`gates/gates.json`) are supported in full parity and run the exact same deterministic guards and working rules. See [Set up your agent](/start/set-up).
+**Antigravity** is the primary client for Komputa Practice: it ships a native plugin (`adapters/antigravity/`), built-in Terminal Sandbox isolation, native subagents, and built-in workflows (`/grill-me`, `/plan`, `/goal`, `/learn`, `/schedule`). **Pi** (`adapters/pi/`) and **Claude Code** (`gates/gates.json`) are supported in full parity — `scripts/install.sh` installs the exact same deterministic guards, working rules, and four workflow commands (`/grill-me`, `/goal`, `/verify`, `/learn`) so teams run the same process regardless of client. For Windows 10/11 or drop-in workshops without WSL, see [Practice Lite](/guides/practice-lite). See [Set up your agent](/start/set-up).
 
 ## Do I need Herdr?
 
@@ -15,7 +15,7 @@ No. [Herdr](/reference/terms#h) is optional — use it only when you want to wat
 
 ## Does it work with other coding agents?
 
-Yes, partially. Every house skill follows the open Agent Skills specification (`SKILL.md`), repository instructions live in standard `AGENTS.md`, and the repo gate (`scripts/gate.sh`) and `.githooks/pre-commit` are plain Bash scripts that enforce standards regardless of which tool wrote the code. PreToolUse guard adapters are provided out of the box for Antigravity, Pi, and Claude Code.
+Yes. Every house skill follows the open Agent Skills specification (`SKILL.md`), repository instructions live in standard `AGENTS.md`, the four portable workflow commands (`/grill-me`, `/goal`, `/verify`, `/learn`) live in `starter/practice-lite/.claude/commands/` (copy or link them into `~/.codex/prompts/` for Codex), and the repo gate (`scripts/gate.sh`) and `.githooks/pre-commit` are plain Bash scripts that enforce standards regardless of which tool wrote the code. PreToolUse guard adapters are provided out of the box for Antigravity, Pi, and Claude Code.
 
 ## When is an independent verifier skipped?
 

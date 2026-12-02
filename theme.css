@@ -15,17 +15,76 @@
   }
 }
 
-/* The Komputa brand v1 colours (style-guide/tokens.json). The accent,
-   background and fonts are set in blume.config.ts. */
+/* Komputa Brand v2 tokens (brand/dist/komputa-practice-tokens.css and
+   brand/style-guide/tokens.json). Local fonts are configured in blume.config.ts. */
 :root {
-  --blume-foreground: #111111;
-  --blume-muted-foreground: #5e5e5a;
-  --blume-border: #dddbd5;
+  --blume-background: #F6F4EF;
+  --blume-foreground: #121411;
+  --blume-muted: #ECE9E1;
+  --blume-muted-foreground: #52554E;
+  --blume-border: #DFDDD6;
+  --blume-accent: #C84B24;
+  --blume-accent-foreground: #FDFCF9;
+  --blume-code-background: #FDFCF9;
+  --blume-radius: 6px;
+  --komputa-surface: #FDFCF9;
+  --komputa-faint: #656860;
+  --komputa-line-strong: #C8C5BC;
+  --komputa-accent-text: #AD3D1A;
+  --komputa-accent-tint: #F7E6DF;
 }
 :root[data-theme="dark"] {
-  --blume-foreground: #f4f3ef;
-  --blume-muted-foreground: #a3a39e;
-  --blume-border: #2e2e2c;
+  --blume-background: #121513;
+  --blume-foreground: #F3F0EA;
+  --blume-muted: #222723;
+  --blume-muted-foreground: #A1A69D;
+  --blume-border: #2B302C;
+  --blume-accent: #D95B34;
+  --blume-accent-foreground: #121411;
+  --blume-code-background: #1A1E1B;
+  --komputa-surface: #1A1E1B;
+  --komputa-faint: #8F958B;
+  --komputa-line-strong: #3C423D;
+  --komputa-accent-text: #E8704A;
+  --komputa-accent-tint: #331D15;
+}
+
+/* WCAG AA accent-text colour for prose links on paper and surface backgrounds. */
+.prose a:not([class]) {
+  color: var(--komputa-accent-text);
+}
+
+/* Plus Jakarta Sans carries tighter native metrics than Inter Tight; ease
+   Blume's -0.05em default so heading word spacing reads clearly. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  letter-spacing: -0.025em;
+}
+
+/* Komputa Brand v2 header wordmark: Plus Jakarta Sans 800 + vermilion full stop. */
+.komputa-wordmark {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.125rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--blume-foreground);
+}
+.komputa-wordmark-dot {
+  color: var(--blume-accent);
+}
+.komputa-wordmark-sub {
+  margin-left: 0.45rem;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--blume-muted-foreground);
 }
 
 /* A diagram has a light and a dark PNG (scripts/docs-figures.py); show the one
@@ -35,8 +94,8 @@
   display: none;
 }
 
-/* On narrow phones (< 640px), show the Komputa mark cleanly beside the compact
-   "Work with Komputa" CTA instead of truncating the brand title to "Ko...". */
+/* On narrow phones (< 640px), show the Brand v2 "k." monogram cleanly beside
+   the compact "Work with Komputa" CTA instead of clipping the wordmark. */
 @media (max-width: 639px) {
   header a[href="https://komputa.io"] {
     display: inline-flex;
@@ -45,7 +104,7 @@
     padding: 0.3rem 0.6rem;
     flex-shrink: 0;
   }
-  header a[href="/"] span:not([aria-hidden]) {
+  .komputa-wordmark {
     display: none;
   }
 }

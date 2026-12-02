@@ -1,0 +1,30 @@
+---
+import { withBase } from "blume/components/islands/base-path.ts";
+---
+
+<a
+  aria-label="Komputa Practice home"
+  class="inline-flex min-w-0 items-center gap-2.5 text-foreground no-underline"
+  href={withBase("/")}
+>
+  <img
+    alt=""
+    aria-hidden="true"
+    class="h-6 w-6 shrink-0 rounded-[5px] dark:hidden"
+    height="24"
+    src={withBase("/brand/k-mark-dark.svg")}
+    width="24"
+  />
+  <img
+    alt=""
+    aria-hidden="true"
+    class="hidden h-6 w-6 shrink-0 rounded-[5px] dark:block"
+    height="24"
+    src={withBase("/brand/k-mark-light.svg")}
+    width="24"
+  />
+  <span class="komputa-wordmark inline-flex items-baseline truncate">
+    <span>komputa</span><span class="komputa-wordmark-dot">.</span>
+    <span class="komputa-wordmark-sub">practice</span>
+  </span>
+</a>

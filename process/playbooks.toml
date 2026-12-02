@@ -18,7 +18,7 @@ done_check = "Is the idea clear enough to brief? If not, pressure-test it first 
 why = "The data model, public contract, and module boundaries are the costliest things to change later."
 
 [[scenario.step]]
-do = "Do not dive into code while the idea is vague: pressure-test scope, constraints, and non-goals interactively first (in Antigravity: `/grill-me`)."
+do = "Do not dive into code while the idea is vague: pressure-test scope, constraints, and non-goals interactively first with `/grill-me`."
 before = "Trace the affected subsystem."
 
 [[scenario.step]]
@@ -49,7 +49,7 @@ before = "Verify on the matching surface."
 skill = "house-delivery"
 
 [[scenario.step]]
-do = "Verify every Brief acceptance check live with an independent verifier (`invoke_subagent` with `Workspace: \"share\"` in Antigravity, or the verifier role in Herdr) and audit the diff."
+do = "Verify every Brief acceptance check live with an independent verifier (`invoke_subagent` with `Workspace: \"share\"` in Antigravity, `/verify` in Claude Code or Pi, or the verifier role in Herdr) and audit the diff."
 
 [[scenario]]
 id = "new-feature"
@@ -199,7 +199,7 @@ done_check = "What checkable exit condition stops the run, and what may it do wi
 why = "An unattended run without a concrete exit check and decision log burns hours without producing trustworthy output."
 
 [[scenario.step]]
-do = "State the exit condition, scope boundaries, and what requires operator approval before starting (in Antigravity: use `/goal` or `/schedule`)."
+do = "State the exit condition, scope boundaries, and what requires operator approval before starting (use `/goal` across Antigravity, Claude Code, and Pi, or `/schedule` for recurring checks in Antigravity)."
 
 [[scenario.step]]
 do = "For multi-worker terminal builds you want to watch live, run in Herdr panes with `herdr` worker templates and the Operator Inbox mod."

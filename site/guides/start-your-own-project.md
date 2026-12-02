@@ -83,8 +83,9 @@ You do not need to finish the [Quickstart](/start/quickstart) first, though it i
    deploy anything until I say.
    ```
 
-   - **In Antigravity (recommended):** Run the shaping gate before touching code: `/grill-me` to challenge scope and edge cases interactively → a **1-page Brief/Plan Artifact** (`RequestFeedback: true`) naming goal, non-goals, risk tier, PR slices, and acceptance checks → optional **Google Stitch (`stitch` MCP)** to explore visual direction and export `DESIGN.md` → autonomous build (`/goal` for multi-PR/overnight runs) → fresh independent **`Verifier` subagent** (`invoke_subagent` with `Workspace: "share"`).
-   - **In Pi or Claude Code:** The playbook prompt nudge confirms the `new-app` match and guides the same brief, architecture, and verification steps.
+   - **Four-step workflow across every agent (Antigravity, Claude Code, Pi, or [Practice Lite](/guides/practice-lite)):** `/grill-me` to challenge scope and produce a **1-page Brief/Plan Artifact** (`RequestFeedback: true`, or `docs/brief.md`) → optional **Google Stitch (`stitch` MCP)** to lock visual direction and `DESIGN.md` → `/goal` to build slice by slice inside guards and `scripts/gate.sh` → `/verify` (or an independent `Verifier` subagent via `invoke_subagent`) to prove acceptance checks live → `/learn` to turn any recurring correction into a versioned rule.
+   - **Day-0 Spike vs. Graduation:** Starting fast without Copier (or dropping in [Practice Lite](/guides/practice-lite) on Windows) is fine for a Day-0 prototype — just make an initial commit and push to a remote (OneDev or GitHub) on Slice 1 so work never sits only on local disk. Once the app is deployed to production or crosses two days of active use, graduate it onto `scripts/gate.sh` (Copier or `starter/practice-lite`), CI, and pull requests.
+   - **In Pi or Claude Code:** `scripts/install.sh` installs the same `/grill-me`, `/goal`, `/verify`, and `/learn` commands alongside the playbook prompt nudge (`new-app`).
    - **Lean global skills:** Keep your global skill set minimal; link specialized repo skills (such as isometric diagram kits or media tools) only into the repository's `.agents/skills/` folder where they are needed, or read them on demand.
 
 ## What happens next

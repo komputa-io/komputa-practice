@@ -23,6 +23,7 @@ from this repo, so each page is also a file here:
 | What it is and why | [Introduction](https://docs.komputa.io/start) | `site/start/index.md` |
 | Install for Antigravity, Pi, or Claude Code | [Set up your agent](https://docs.komputa.io/start/set-up) | `site/start/set-up.md` |
 | Install and make a first verified change | [Quickstart](https://docs.komputa.io/start/quickstart) | `site/start/quickstart.md` |
+| Drop-in Windows-safe starter kit (no Copier / no `jq`) | [Practice Lite](https://docs.komputa.io/guides/practice-lite) | `starter/practice-lite/` |
 | Step-by-step workflows | [Guides](https://docs.komputa.io/guides) | `site/guides/` |
 | Architecture, safety, and evidence | [Explanation](https://docs.komputa.io/explanation) | `site/explanation/`, `docs/` |
 | Release the template | [Release procedure](docs/release.md) | `docs/release.md` |

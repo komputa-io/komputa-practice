@@ -13,7 +13,7 @@ Use this page to look up a word. A word in **bold** inside an entry has its own 
 
 **AGENTS.md.** The primary repository and global instructions file read by **Antigravity** (`~/.gemini/config/AGENTS.md`) and **Pi** (`~/.pi/agent/AGENTS.md`), and imported by **Claude Code** (`CLAUDE.md` via `@AGENTS.md`). Template projects seed `AGENTS.md` as the single source of truth.
 
-**Antigravity.** The primary coding **agent** and **harness** for Komputa Practice (Antigravity CLI `agy`, Antigravity IDE, and Antigravity 2.0). Loads the native plugin in `adapters/antigravity/`, enforces **guards** alongside its Terminal Sandbox, and provides `invoke_subagent` (with `Workspace: "share"` for independent verifiers), `run_workflow`, `update_steps`, artifacts, and slash workflows (`/plan`, `/grill-me`, `/goal`, `/schedule`). See [Set up your agent](/start/set-up).
+**Antigravity.** The primary coding **agent** and **harness** for Komputa Practice (Antigravity CLI `agy`, Antigravity IDE, and Antigravity 2.0). Loads the native plugin in `adapters/antigravity/`, enforces **guards** alongside its Terminal Sandbox, and provides `invoke_subagent` (with `Workspace: "share"` for independent verifiers), `run_workflow`, `update_steps`, artifacts, and built-in slash workflows (`/plan`, `/grill-me`, `/goal`, `/learn`, `/compact`, `/schedule`). See [Set up your agent](/start/set-up).
 
 **`@` import.** A line in an instructions file, such as `@~/Code/komputa-practice/rules/working-rules.md` or `@AGENTS.md`, that loads another file into context. Antigravity and Claude Code resolve `@` imports natively; the Pi adapter expands them (`adapters/pi/imports.ts`).
 
@@ -85,7 +85,7 @@ Use this page to look up a word. A word in **bold** inside an entry has its own 
 
 **Pi.** An open-source coding **agent** ([pi.dev](https://pi.dev)) supported in full parity via the `adapters/pi/` extension. See [Set up your agent](/start/set-up).
 
-**Plan.** A concise implementation plan — one paragraph per pull request stating tier, ranked risks, and **acceptance checks** — approved before coding begins (in Antigravity, created with `/plan`).
+**Plan.** A concise implementation plan — one paragraph per pull request stating tier, ranked risks, and **acceptance checks** — approved before coding begins (created with `/grill-me` or your client's native `/plan`).
 
 **Playbook.** A scenario-based workflow generated from `process/playbooks.toml` (such as starting a new app or fixing a bug). See [Playbooks](/guides/playbooks).
 
@@ -125,7 +125,7 @@ Use this page to look up a word. A word in **bold** inside an entry has its own 
 
 **`vault_command`.** An **environment file** answer naming your password manager CLI. Gate and CI error messages print it as a reminder; the template never executes it.
 
-**Verifier.** An independent **Reviewer** agent (`invoke_subagent` with `Workspace: "share"` in Antigravity, or a `verifier` worker in Herdr) that runs **acceptance checks** live and inspects the diff.
+**Verifier.** An independent **Reviewer** agent (`invoke_subagent` with `Workspace: "share"` in Antigravity, `/verify` in Claude Code or Pi, or a `verifier` worker in Herdr) that runs **acceptance checks** live and inspects the diff.
 
 ## W
 

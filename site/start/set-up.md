@@ -26,10 +26,10 @@ cd ~/Code/komputa-practice
 
 Antigravity is the primary client for Komputa Practice. Installing the native Antigravity adapter (`adapters/antigravity/`) gives you:
 
-- **Native PreToolUse guards** (`BeforeTool` hook -> `adapters/antigravity/dispatch.mjs`) running every guard in `gates/gates.json` across both CLI and IDE tool schemas, fail-closed on errors.
-- **Native prompt nudge** (`BeforeAgent` hook -> `adapters/antigravity/nudge.mjs`) suggesting matching playbooks without blocking.
-- **Optional stop check** (`AfterAgent` hook -> `adapters/antigravity/stop-check.mjs`, opt-in via `KOMPUTA_STOP_CHECK=1`).
-- **Terminal Sandbox + native workflows**: Antigravity's built-in Terminal Sandbox isolates commands by default, while `/grill-me`, `/plan`, `/goal`, `/schedule`, native subagents, and reactive wakeups replace fragile shell polling loops.
+- **Native PreToolUse guards** (`PreToolUse` hook -> `adapters/antigravity/dispatch.mjs`) running every guard in `gates/gates.json` across both CLI and IDE tool schemas, fail-closed on errors.
+- **Native prompt nudge** (`PreInvocation` hook -> `adapters/antigravity/nudge.mjs`) suggesting matching playbooks without blocking.
+- **Optional stop check** (`Stop` hook -> `adapters/antigravity/stop-check.mjs`, opt-in via `KOMPUTA_STOP_CHECK=1`).
+- **Terminal Sandbox + native workflows**: Antigravity's built-in Terminal Sandbox isolates commands by default, while `/grill-me`, `/plan`, `/goal`, `/boost`, `/compact`, `/learn`, `/schedule`, native subagents, and reactive wakeups replace fragile shell polling loops.
 - **Universal `AGENTS.md`**: Antigravity loads the slimmed working rules and project `AGENTS.md` directly.
 
 Dry-run first, then apply:
@@ -39,7 +39,7 @@ scripts/install.sh --agent antigravity
 scripts/install.sh --agent antigravity --apply
 ```
 
-Add `--nudge` if you want the playbook prompt nudge enabled on `BeforeAgent`.
+All three hooks (`PreToolUse`, `PreInvocation`, and `Stop`) are bundled in `adapters/antigravity/hooks.json` and active as soon as the plugin is linked (with `Stop` remaining opt-in via `KOMPUTA_STOP_CHECK=1`).
 
 ### Connect the docs MCP server (optional)
 
@@ -63,11 +63,11 @@ scripts/install.sh --agent pi
 scripts/install.sh --agent pi --apply
 ```
 
-Add `--nudge` to register the prompt nudge. To connect the docs MCP server in Pi, add `"komputa-docs": { "url": "https://docs.komputa.io/mcp" }` under `mcpServers` in `~/.pi/agent/mcp.json`.
+This links the bundled skills into `~/.agents/skills/`, links the four portable workflow commands (`/grill-me`, `/goal`, `/verify`, `/learn`) into `~/.pi/agent/prompts/`, imports `rules/working-rules.md`, and loads `adapters/pi/`. Add `--nudge` to register the prompt nudge. To connect the docs MCP server in Pi, add `"komputa-docs": { "url": "https://docs.komputa.io/mcp" }` under `mcpServers` in `~/.pi/agent/mcp.json`.
 
 ## Claude Code
 
-Claude Code loads the guards directly through `~/.claude/settings.json` (`PreToolUse` entries from `gates/gates.json`), links the bundled skills into `~/.claude/skills/`, and imports the working rules via `~/.claude/CLAUDE.md`. Project repos seeded by the Copier template include `CLAUDE.md` containing `@AGENTS.md`, so Claude Code reads the exact same repository instructions as Antigravity and Pi.
+Claude Code loads the guards directly through `~/.claude/settings.json` (`PreToolUse` entries from `gates/gates.json`), links the bundled skills into `~/.claude/skills/`, links the four portable workflow commands (`/grill-me`, `/goal`, `/verify`, `/learn`) into `~/.claude/commands/`, and imports the working rules via `~/.claude/CLAUDE.md`. Project repos seeded by the Copier template include `CLAUDE.md` containing `@AGENTS.md`, so Claude Code reads the exact same repository instructions as Antigravity and Pi.
 
 Dry-run, then apply:
 
@@ -81,6 +81,19 @@ Add `--nudge` to enable the `UserPromptSubmit` playbook nudge. To connect the do
 ```sh
 claude mcp add --transport http komputa-docs https://docs.komputa.io/mcp
 ```
+
+## Shared workflow commands across every agent
+
+Whether you run the full practice or [Practice Lite](/guides/practice-lite), every agent uses the same four workflow commands alongside its own native `/plan` and `/compact`:
+
+| Command | Step | Antigravity | Claude Code | Pi | Codex |
+|---|---|---|---|---|---|
+| **`/grill-me`** | Shape & Brief | Built-in | `~/.claude/commands/` (`install.sh`) | `~/.pi/agent/prompts/` (`install.sh`) | Copy from `starter/practice-lite/.claude/commands/` to `~/.codex/prompts/` |
+| **`/goal`** | Autonomous build loop | Built-in | `~/.claude/commands/` (`install.sh`) | `~/.pi/agent/prompts/` (`install.sh`) | Copy to `~/.codex/prompts/` |
+| **`/verify`** | Independent verifier | `Verifier` subagent (`invoke_subagent`) | `~/.claude/commands/` (`install.sh`) | `~/.pi/agent/prompts/` (`install.sh`) | Copy to `~/.codex/prompts/` |
+| **`/learn`** | Compound lesson to `AGENTS.md` | Built-in | `~/.claude/commands/` (`install.sh`) | `~/.pi/agent/prompts/` (`install.sh`) | Copy to `~/.codex/prompts/` |
+
+`scripts/install.sh --agent antigravity` deliberately skips linking command files into Antigravity so its built-in `/grill-me`, `/goal`, and `/learn` commands are never shadowed.
 
 ### Installing multiple clients at once
 
@@ -114,7 +127,7 @@ Use your strongest reasoning model for architecture, Tier 2/3 planning, security
 
 ## Optional: third-party `pstack` plugin
 
-The core practice works out of the box with zero third-party plugins — Antigravity's native workflows (`/grill-me`, `/plan`, `/goal`, subagents) plus the bundled `skills/` cover every playbook. If you use Claude Code or Pi and want Lauren Tan's optional `pstack` workflow skills (such as `poteto-mode` for Tier 2/3 runs), install it through your client's plugin system and set `pstack_plugin` in your Copier environment file.
+The core practice works out of the box with zero third-party plugins — Antigravity's built-in workflows (`/grill-me`, `/plan`, `/goal`, `/learn`, subagents), the four parity commands installed by `scripts/install.sh` for Claude Code and Pi (`/grill-me`, `/goal`, `/verify`, `/learn`), and the bundled `skills/` cover every playbook. If you use Claude Code or Pi and want Lauren Tan's optional `pstack` workflow skills (such as `poteto-mode` for Tier 2/3 runs), install it through your client's plugin system and set `pstack_plugin` in your Copier environment file.
 
 ## Uninstall or update after `git pull`
 

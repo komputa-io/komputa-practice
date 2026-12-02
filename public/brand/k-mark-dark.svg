@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Komputa monogram">
+  <rect width="64" height="64" rx="12" fill="#121513"/>
+  <!-- Crisp geometric lowercase k -->
+  <path d="M18 15h6.5v19.2L35.4 23h8.1L31.4 35.1 44.2 49h-8.3L26.5 38.4 24.5 40.4V49H18V15z" fill="#F6F4EF"/>
+  <!-- Signature burnt-vermilion full stop -->
+  <rect x="44.5" y="42.5" width="6.5" height="6.5" rx="3.25" fill="#C84B24"/>
+</svg>

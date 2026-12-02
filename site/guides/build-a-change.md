@@ -26,7 +26,7 @@ Use this guide for one pull request: a bug fix, a small feature, a refactor, or 
    | Tier | When | Checks |
    |---|---|---|
    | 1. Change | A fix, docs, or refactor adding no user-visible behaviour | Stays in-session: targeted tests, one live run of the real behaviour, and diff review |
-   | 2. Feature | A PR adding or changing user-visible behaviour | Short plan with acceptance checks, plus one independent verifier (`invoke_subagent` with `Workspace: "share"` in Antigravity, or a `verifier` worker in Herdr) |
+   | 2. Feature | A PR adding or changing user-visible behaviour | Short plan (or `/grill-me` Brief) with acceptance checks, plus one independent verifier (`invoke_subagent` with `Workspace: "share"` in Antigravity, `/verify` in Claude Code / Pi, or a `verifier` worker in Herdr) |
    | 3. High risk | Security, money, private content, irrecoverable data, or a shared production service | Tier 2, plus one test per High threat-model risk and one adversarial review on a different model |
 
    If the tier looks wrong, correct it now before implementation starts.

@@ -4,25 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The quality funnel</title>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #F4F3EF; color: #111111; font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; padding: 3rem 2rem; }
+    body { background: #F6F4EF; color: #121411; font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; padding: 3rem 2rem; }
     .frame { max-width: 1040px; margin: 0 auto; }
-    h1 { font-family: 'Outfit', 'Helvetica Neue', Arial, sans-serif; font-size: 1.75rem; font-weight: 700; margin-bottom: 1.5rem; }
+    h1 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-size: 1.75rem; font-weight: 700; margin-bottom: 1.5rem; }
     .scroll { overflow-x: auto; }
     svg { width: 100%; min-width: 960px; display: block; }
-    .heading { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.14em; fill: #5E5E5A; }
-    .name { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; font-weight: 600; fill: #111111; text-anchor: middle; }
-    .sub { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; fill: #5E5E5A; text-anchor: middle; }
-    .job { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #111111; }
-    .where { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; fill: #5E5E5A; }
-    .tech { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 10px; fill: #5E5E5A; }
-    .callout { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 14px; font-style: italic; fill: #111111; }
-    .lead { font-weight: 600; font-style: normal; fill: #C2410C; }
-    .credit { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 10px; fill: #5E5E5A; text-anchor: end; }
-    .layer { fill: #FFFFFF; stroke: #111111; stroke-width: 1.25; stroke-linejoin: round; }
-    .row { stroke: #DDDBD5; stroke-width: 1; }
+    .heading { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.14em; fill: #52554E; }
+    .name { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; font-weight: 600; fill: #121411; text-anchor: middle; }
+    .sub { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; fill: #52554E; text-anchor: middle; }
+    .on-accent { fill: #FDFCF9; }
+    .job { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #121411; }
+    .where { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; fill: #52554E; }
+    .tech { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 10px; fill: #52554E; }
+    .callout { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 14px; font-style: italic; fill: #121411; }
+    .lead { font-weight: 600; font-style: normal; fill: #AD3D1A; }
+    .credit { font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif; font-size: 10px; fill: #52554E; text-anchor: end; }
+    .layer { fill: #FDFCF9; stroke: #121411; stroke-width: 1.25; stroke-linejoin: round; }
+    .row { stroke: #DFDDD6; stroke-width: 1; }
   </style>
 </head>
 <body>
@@ -34,16 +35,16 @@
         <desc id="quality-funnel-desc">A funnel of five layers that catch mistakes, from the widest to the narrowest: codebase, static analysis, verification, prose and human review, with an arrow that moves each lesson up to the highest layer that can hold it.</desc>
         <defs>
           <marker id="arrow-accent" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto">
-            <path d="M0,0 L8,4 L0,8 Z" fill="#C2410C"/>
+            <path d="M0,0 L8,4 L0,8 Z" fill="#AD3D1A"/>
           </marker>
         </defs>
 
-        <rect width="960" height="600" fill="#F4F3EF"/>
+        <rect width="960" height="600" fill="#F6F4EF"/>
 
         <text class="heading" x="80" y="44">WHERE A MISTAKE GETS CAUGHT</text>
         <text class="heading" x="664" y="44">WHAT IT DOES HERE</text>
 
-        <line x1="48" y1="524" x2="48" y2="68" stroke="#C2410C" stroke-width="1.5" marker-end="url(#arrow-accent)"/>
+        <line x1="48" y1="524" x2="48" y2="68" stroke="#AD3D1A" stroke-width="1.5" marker-end="url(#arrow-accent)"/>
 
         <line class="row" x1="640" y1="64" x2="920" y2="64"/>
         <line class="row" x1="584" y1="156" x2="920" y2="156"/>
@@ -56,7 +57,7 @@
         <polygon class="layer" points="136,156 584,156 528,248 192,248"/>
         <polygon class="layer" points="192,248 528,248 472,340 248,340"/>
         <polygon class="layer" points="248,340 472,340 416,432 304,432"/>
-        <polygon points="304,432 416,432 360,524" fill="#FF5A1F" stroke="#C2410C" stroke-width="1.25" stroke-linejoin="round"/>
+        <polygon points="304,432 416,432 360,524" fill="#C84B24" stroke="#AD3D1A" stroke-width="1.25" stroke-linejoin="round"/>
 
         <text class="name" x="360" y="106">Codebase</text>
         <text class="sub" x="360" y="126">good API design, architecture, refactoring</text>

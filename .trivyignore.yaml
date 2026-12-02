@@ -4,3 +4,93 @@ vulnerabilities:
     purls:
       - "pkg:npm/path-to-regexp@6.1.0"
     statement: "Dev only: a ReDoS in path-to-regexp 6.1.0, pulled in by @vercel/routing-utils through @astrojs/vercel (the docs site build). It parses route patterns from our own config at build time, never input from outside. Drop this entry when @vercel/routing-utils moves to 6.3.0 or later."
+  - id: CVE-2026-137199
+    purls:
+      - "pkg:npm/cross-spawn@7.0.6"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build on Linux CI; Windows batch-file injection does not execute in Linux builds). Fix 7.1.x published 2026-11-28/29; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140234
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140235
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140236
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140238
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140239
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140240
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140241
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140242
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140244
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140245
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140246
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140247
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140248
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140249
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140250
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140251
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-140252
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    expired_at: 2026-12-09T00:00:00Z
+    statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."

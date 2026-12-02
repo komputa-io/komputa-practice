@@ -164,6 +164,42 @@ const checks = [
       return seen.size > 0 && broken.length === 0;
     },
   ],
+  [
+    "Brand v2 wordmark, monogram, and security headers are emitted",
+    async () => {
+      const home = await (await fetch(`${base}/`)).text();
+      const hasBrand =
+        home.includes("komputa-wordmark")
+        && home.includes("/brand/k-mark-dark.svg")
+        && home.includes("/brand/k-mark-light.svg");
+      const hasValidFonts =
+        home.includes('as="font"')
+        && !/font-weight\s*:\s*\d+\.\.\d+/.test(home);
+      const headersPath = join(CLIENT, "_headers");
+      if (!existsSync(headersPath)) {
+        console.log(`  missing: ${headersPath}`);
+        return false;
+      }
+      const headers = readFileSync(headersPath, "utf8");
+      const required = [
+        "Content-Security-Policy:",
+        "X-Content-Type-Options: nosniff",
+        "Referrer-Policy: strict-origin-when-cross-origin",
+        "Permissions-Policy:",
+        "Cross-Origin-Opener-Policy: same-origin",
+        "Strict-Transport-Security: max-age=31536000",
+      ];
+      const missing = required.filter((line) => !headers.includes(line));
+      const cspLine = headers.split("\n").find((l) => l.includes("Content-Security-Policy:") && l.includes("script-src")) ?? "";
+      const scriptSrc = /script-src ([^;]+)/.exec(cspLine)?.[1] ?? "";
+      const strictScriptCsp = scriptSrc.includes("'sha256-") && !scriptSrc.includes("'unsafe-inline'");
+      if (!hasBrand) console.log("  missing Brand v2 wordmark/monogram in homepage HTML");
+      if (!hasValidFonts) console.log("  missing font preloads or invalid font-weight range in homepage HTML");
+      for (const m of missing) console.log(`  missing header: ${m}`);
+      if (!strictScriptCsp) console.log(`  unexpected script-src: ${scriptSrc}`);
+      return hasBrand && hasValidFonts && missing.length === 0 && strictScriptCsp;
+    },
+  ],
 ];
 
 let failed = 0;

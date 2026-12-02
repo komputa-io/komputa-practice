@@ -8,7 +8,7 @@ when: "Start a new app: The data model, public contract, and module boundaries a
 Generated from `process/playbooks.toml` in komputa-practice. Do not edit it: change that file.
 
 - **Before** "Trace the affected subsystem."
-  Do not dive into code while the idea is vague: pressure-test scope, constraints, and non-goals interactively first (in Antigravity: `/grill-me`).
+  Do not dive into code while the idea is vague: pressure-test scope, constraints, and non-goals interactively first with `/grill-me`.
 
 - **After** "`architect` for the shape."
   Settle the data model, module boundaries, and public contract. Skill: `house-architecture`.

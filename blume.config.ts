@@ -11,15 +11,47 @@ export default defineConfig({
     // not docs/handoffs/, not .audit/.
     root: ".site",
   },
-  // The Komputa brand v1. public/brand/README.md says where the files come from.
-  logo: { image: "/brand/komputa-icon.svg", text: "Komputa Practice" },
+  // Komputa Brand v2. public/brand/README.md lists the synced brand assets.
+  logo: {
+    image: {
+      light: "/brand/k-mark-dark.svg",
+      dark: "/brand/k-mark-light.svg",
+      alt: "Komputa monogram",
+    },
+    text: "komputa.",
+  },
   theme: {
-    accent: { light: "#C2410C", dark: "#FF5A1F" },
-    background: { light: "#F4F3EF", dark: "#111111" },
+    accent: { light: "#C84B24", dark: "#D95B34" },
+    background: { light: "#F6F4EF", dark: "#121513" },
+    radius: "sm",
     fonts: {
-      display: { name: "Outfit", weights: [600, 700, 800] },
-      body: "inter",
-      mono: "jetbrains-mono",
+      display: {
+        name: "Plus Jakarta Sans",
+        variants: [
+          {
+            src: "public/fonts/plus-jakarta-sans-latin.woff2",
+            style: "normal",
+          },
+        ],
+      },
+      body: {
+        name: "Inter",
+        variants: [
+          {
+            src: "public/fonts/inter-latin.woff2",
+            style: "normal",
+          },
+        ],
+      },
+      mono: {
+        name: "JetBrains Mono",
+        variants: [
+          {
+            src: "public/fonts/jetbrains-mono-latin.woff2",
+            style: "normal",
+          },
+        ],
+      },
     },
   },
   navigation: {
@@ -69,6 +101,7 @@ export default defineConfig({
     { from: "/explanation/the-watcher", to: "/guides/overnight", status: 301 },
   ],
   ai: { openInChat: false },
+  poweredBy: false,
   // DOCS_TARGET=cloudflare builds the Worker that .github/workflows/docs-deploy.yml deploys to
   // docs.komputa.io. Every other build, docs:smoke's included, is the Node server.
   deployment:

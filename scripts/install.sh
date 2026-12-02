@@ -97,6 +97,35 @@ uninstall_skills() {
   done
 }
 
+install_commands() {
+  local cmds_dir=$1 src_dir=$repo/starter/practice-lite/.claude/commands f name link
+  [[ -d $src_dir ]] || return 0
+  for f in "$src_dir"/*.md; do
+    [[ -f $f ]] || continue
+    name=$(basename "$f")
+    link=$cmds_dir/$name
+    if [[ -L $link && $(readlink -f "$link") == "$(readlink -f "$f")" ]]; then
+      continue
+    elif [[ -e $link || -L $link ]]; then
+      echo "skip:  $link exists and is not a link to this checkout"
+    else
+      act "link workflow command ${name%.md} into $cmds_dir" bash -c 'mkdir -p "$1" && ln -s "$2" "$3"' _ "$cmds_dir" "$f" "$link"
+    fi
+  done
+}
+
+uninstall_commands() {
+  local cmds_dir=$1 src_dir=$repo/starter/practice-lite/.claude/commands f link
+  [[ -d $src_dir ]] || return 0
+  for f in "$src_dir"/*.md; do
+    [[ -f $f ]] || continue
+    link=$cmds_dir/$(basename "$f")
+    if [[ -L $link && $(readlink -f "$link") == "$(readlink -f "$f")" ]]; then
+      act "remove workflow command link $link" rm -- "$link"
+    fi
+  done
+}
+
 import_line() {
   local line="@$rules"
   printf '%s\n' "${line/#@$HOME/@\~}"
@@ -159,12 +188,14 @@ run_one() {
     local adapter=$repo/adapters/pi
     if ((uninstall)); then
       uninstall_skills "$HOME/.agents/skills"
+      uninstall_commands "$pi_dir/prompts"
       uninstall_context_import "$context"
       if [[ -f $settings ]] && jq -e --arg a "$adapter" '(.extensions // []) | index($a)' "$settings" >/dev/null; then
         act "unload the Pi adapter in $settings" json_edit "$settings" --arg a "$adapter" '.extensions -= [$a]'
       fi
     else
       install_skills "$HOME/.agents/skills"
+      install_commands "$pi_dir/prompts"
       install_context_import "$context"
       if [[ -f $settings ]] && jq -e --arg a "$adapter" '(.extensions // []) | index($a)' "$settings" >/dev/null; then
         :
@@ -178,6 +209,7 @@ run_one() {
 
   # claude
   local skills_dir=$claude_dir/skills
+  local cmds_dir=$claude_dir/commands
   local context=$claude_dir/CLAUDE.md
   local settings=$claude_dir/settings.json
   local hooks_dir=$claude_dir/hooks
@@ -185,6 +217,7 @@ run_one() {
   mapfile -t names < <(jq -r '(.PreToolUse[].hooks[].command | sub("^~/.claude/hooks/"; "")), (.helpers[]? // empty)' "$gates/gates.json" | sort -u)
   if ((uninstall)); then
     uninstall_skills "$skills_dir"
+    uninstall_commands "$cmds_dir"
     uninstall_context_import "$context"
     names+=(nudge-prompt.sh)
     cmds=$(jq -c '[.PreToolUse[].hooks[].command, .UserPromptSubmit[].hooks[].command]' "$gates/gates.json")
@@ -202,6 +235,7 @@ run_one() {
     fi
   else
     install_skills "$skills_dir"
+    install_commands "$cmds_dir"
     install_context_import "$context"
     if ((nudge)); then names+=(nudge-prompt.sh); fi
     for n in "${names[@]}"; do

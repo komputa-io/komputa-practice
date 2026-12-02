@@ -1,0 +1,2 @@
+# Keep shell hooks and scripts LF even when Windows Git uses core.autocrlf=true
+*.sh text eol=lf

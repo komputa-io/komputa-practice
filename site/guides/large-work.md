@@ -19,7 +19,7 @@ Use this guide for work that spans multiple pull requests: a new app, a major fe
 
 ## Steps
 
-1. **Ask for the plan, not the code.** In Antigravity, use `/grill-me` first if requirements are fuzzy, then `/plan` to shape the pull requests. In any agent, start with:
+1. **Ask for the plan, not the code.** Run `/grill-me` first if requirements are fuzzy (available natively in Antigravity and installed for Claude Code and Pi via `scripts/install.sh` or [Practice Lite](/guides/practice-lite)), or use native `/plan` when requirements are already clear:
 
    ```text
    Plan the CSV import feature as a program. Give each pull request its tier,

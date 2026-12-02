@@ -35,12 +35,12 @@ Rather than treating an agent as an undifferentiated code generator, the practic
 
 | Role | What it owns | Tools & bundled skills |
 |---|---|---|
-| Shaper | Clarifies intent, constraints, and acceptance criteria before coding starts. | Antigravity `/grill-me` and `/plan`, `practice-help` |
+| Shaper | Clarifies intent, constraints, and acceptance criteria before coding starts. | `/grill-me`, native `/plan`, `practice-help` |
 | Architect | Shapes domain boundaries, vertical slices, and data isolation. | `house-architecture` |
 | Designer | Prototypes and reviews user-facing screens and interactions. | Native design/browser tools or optional external design tools |
-| Developer | Implements slices and risk-proportionate tests. | `house-python`, `house-typescript`, `house-dotnet`, `house-shell` |
+| Developer | Implements slices and risk-proportionate tests. | `/goal`, `house-python`, `house-typescript`, `house-dotnet`, `house-shell` |
 | DevOps | Configures CI/CD, security scans, telemetry, and release rollouts. | `house-delivery`, `house-otel` |
-| Reviewer | Verifies acceptance checks live and reads the diff independently. | Independent verifier subagent |
+| Reviewer | Verifies acceptance checks live and reads the diff independently. | `/verify` / independent verifier subagent, `/learn` (`standards-feedback`) |
 
 [The six roles](/explanation/roles) details what each role hands off and which decisions stay with engineers.
 
@@ -67,7 +67,7 @@ Every optional component can be adopted incrementally:
 |---|---|
 | [Quickstart](/start/quickstart) | When you want a safe sandbox to test every layer end to end. |
 | Copier project template | When you start a new repository or standardize CI and gates on an existing codebase. |
-| Optional `pstack` plugin | When you want third-party multi-step playbooks (`poteto-mode`) on Claude Code or Pi. Antigravity's native `/plan`, `/grill-me`, `/goal`, and subagents cover these workflows natively. |
+| Optional `pstack` plugin | When you want third-party multi-step playbooks (`poteto-mode`) on Claude Code or Pi. Built-in Antigravity workflows and the four parity commands (`/grill-me`, `/goal`, `/verify`, `/learn`) installed by `scripts/install.sh` cover the core workflow without `pstack`. |
 | Herdr, watcher & [Operator Inbox](/guides/operator-inbox) | When you run parallel worker terminals or unattended overnight sessions. |
 
 ## How the pieces fit

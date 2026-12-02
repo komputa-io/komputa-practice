@@ -1,13 +1,13 @@
 ---
 title: Run a session overnight
-description: Keep a long session running while nobody watches it using Antigravity /goal or the practice-watch systemd timer, with webhook alerts and morning digests.
+description: Keep a long session running while nobody watches it using /goal or the practice-watch systemd timer, with webhook alerts and morning digests.
 sidebar:
   order: 4
 ---
 
 Use this guide when a multi-PR program should keep progressing while you are away from the keyboard.
 
-- **In Antigravity:** Use `/goal` for long-running unattended execution (and `/schedule` for recurring checks) directly inside Antigravity.
+- **In Antigravity, Claude Code, or Pi:** Use `/goal` for autonomous slice-by-slice execution (built into Antigravity; installed by `scripts/install.sh` and [Practice Lite](/guides/practice-lite) for Claude Code and Pi). Antigravity also provides `/schedule` for recurring checks.
 - **In Herdr terminal sessions (Antigravity `agy`, Pi, or Claude Code):** Use `watcher/practice-watch` with `watcher/watcherctl` to label leads, nudge idle terminals, trigger clean context handovers, and send alerts when only a human can decide.
 
 ## Before you start (Herdr + `practice-watch`)

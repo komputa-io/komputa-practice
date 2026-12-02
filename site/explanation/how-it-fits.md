@@ -19,7 +19,7 @@ Nothing in `komputa-practice` hardcodes personal hosts, private registries, or c
 
 - **Skills** follow the open Agent Skills format (`skills/<name>/SKILL.md` plus `references/`). `scripts/install.sh` links them into Antigravity, Pi, and Claude Code so every agent loads `house-architecture` and the relevant language skill when the task matches.
 - **Rules** live in `rules/working-rules.md` (kept concise so it stays well within every client's rule budget) and load automatically via the Antigravity adapter, Pi `@path` import expansion, or `~/.claude/CLAUDE.md`. Project-level rules live in `AGENTS.md` with `CLAUDE.md` importing `@AGENTS.md`.
-- **Guards** in `gates/` implement a single tool-call contract (`gates/CONTRACT.md`). Antigravity runs them via `adapters/antigravity/dispatch.mjs` (`BeforeTool`), Pi via `adapters/pi/dispatch.ts`, and Claude Code via `gates/gates.json` (`PreToolUse`). `gates/check-live.sh` detects drift between your checkout and live installed guards.
+- **Guards** in `gates/` implement a single tool-call contract (`gates/CONTRACT.md`). Antigravity runs them via `adapters/antigravity/dispatch.mjs` (`PreToolUse`), Pi via `adapters/pi/dispatch.ts`, and Claude Code via `gates/gates.json` (`PreToolUse`). `gates/check-live.sh` detects drift between your checkout and live installed guards.
 
 ## Precedence when instructions disagree
 

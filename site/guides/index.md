@@ -12,6 +12,7 @@ Each guide helps you do one task. It assumes that you have done the [Quickstart]
 | Fix a bug or add a small feature | [Build a change](/guides/build-a-change) |
 | Build a new app or a large feature over many pull requests | [Run large work as a program](/guides/large-work) |
 | Use the practice in a repo that already exists | [Bring the practice to an existing codebase](/guides/existing-codebase) |
+| Drop lightweight rules and Windows-safe guards into any repo in 2 minutes | [Komputa Practice Lite](/guides/practice-lite) |
 | Use the practice with more than one person | [Use it in a team](/guides/team) |
 | Keep a long session going while nobody watches it | [Run a session overnight](/guides/overnight) |
 | Monitor waiting sessions, receive alerts, and get a morning digest | [Operator Inbox](/guides/operator-inbox) |

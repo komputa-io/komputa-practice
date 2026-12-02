@@ -10,7 +10,7 @@
     "docs:reference": "bash scripts/docs-reference.sh",
     "docs:prepare": "node scripts/docs-prepare.mjs",
     "docs:dev": "npm run docs:prepare && ASTRO_TELEMETRY_DISABLED=1 blume dev",
-    "docs:build": "npm run docs:prepare && ASTRO_TELEMETRY_DISABLED=1 blume build",
+    "docs:build": "npm run docs:prepare && ASTRO_TELEMETRY_DISABLED=1 blume build && node scripts/docs-headers.mjs",
     "docs:check": "ASTRO_TELEMETRY_DISABLED=1 blume validate",
     "docs:smoke": "node scripts/docs-smoke.mjs"
   },
@@ -20,6 +20,7 @@
     "wrangler": "4.157.0"
   },
   "overrides": {
-    "@astrojs/react": "7.0.1"
+    "@astrojs/react": "7.0.1",
+    "ws": "8.23.0"
   }
 }

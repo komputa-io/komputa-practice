@@ -105,7 +105,7 @@ New app: a small web app for ticking off my daily habits. Interview me first,
 then plan it. Do not merge or deploy anything until I say.
 ```
 
-The prompt nudge matches `new-app` and points at the [new app playbook](/guides/playbooks/new-app). (In Antigravity, you can also run `/grill-me` here to pressure-test the idea interactively.) The agent asks its questions with a default for each:
+The prompt nudge matches `new-app` and points at the [new app playbook](/guides/playbooks/new-app). (You can also run `/grill-me` here in Antigravity, Claude Code, or Pi to pressure-test the idea interactively.) The agent asks its questions with a default for each:
 
 ```text
 Before I plan, I need a few answers. I'll take the simple default if you don't have a view.
@@ -132,7 +132,7 @@ questions. Do not plan yet: first I will ask for the brief.
 
 ## Stage 4: the brief (Shaper)
 
-Ask the agent to interview you on the key screens and write `docs/brief.md` (in Antigravity, `/grill-me` works well for this step; no extra skill is required):
+Ask the agent to interview you on the key screens and write `docs/brief.md` (`/grill-me` works cleanly for this step across Antigravity, Claude Code, and Pi; no extra skill is required):
 
 ```text
 Interview me on the three screens (main list, edge states, and edit mode),
@@ -228,7 +228,7 @@ The chosen pages in `docs/design/` become the visual reference that the Reviewer
 
 ## Stage 7: the plan (Architect)
 
-In Antigravity, you can run `/plan` here. In any agent, ask for the plan explicitly:
+You can run your client's native `/plan` here, or ask for the plan explicitly:
 
 ```text
 Write the short plan: the tier, one paragraph for each pull request with its

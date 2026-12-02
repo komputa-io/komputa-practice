@@ -14,11 +14,11 @@ A **program** is a planned sequence of pull requests driven by one lead session 
 
 | Step | What happens | What holds it |
 |---|---|---|
-| 1. Shape & Plan | For vague ideas or Tier 2/3 work, the session challenges scope (`/grill-me`), writes a 1-page Brief/Plan Artifact (`RequestFeedback: true`) with tier, risks, slices, and concrete acceptance checks, and optionally locks a Google Stitch `DESIGN.md` before editing code. | Shaping gate and tier rules in [The rules](/reference/rules). |
-| 2. Build | The session works on a feature branch, writes risk-proportionate tests, and runs the repo gate until green. | PreToolUse [guards](/reference/guards), `.githooks/pre-commit`, and `scripts/gate.sh`. |
-| 3. Verify | Tier 1: the session proves the live behaviour directly. Tier 2+: a separate verifier subagent runs acceptance checks on the real artifact and reads the diff. Findings count only with concrete command output. | Independent verifier rule and [Enforcement matrix](/reference/enforcement). |
-| 4. Merge | Merges once all required CI checks pass on the exact head commit, deletes the branch, and deploys if configured (unless repo policy or operator holds merges/deploys). | Forge branch protection and merge-commit policy. |
-| 5. Hand over | Near the context budget (~250k tokens), the session writes a concise handoff and starts fresh rather than dragging bloated context forward. | Context budget reminder and optional `watcher/practice-watch` ([Overnight & unattended runs](/guides/overnight)). |
+| 1. Shape & Plan | For vague ideas or Tier 2/3 work, run `/grill-me` (or native `/plan` when requirements are clear) to produce a 1-page Brief/Plan Artifact (`RequestFeedback: true`, or `docs/brief.md`) with tier, risks, slices, and concrete acceptance checks, and optionally lock a Google Stitch `DESIGN.md` before editing code. | Shaping gate and tier rules in [The rules](/reference/rules). |
+| 2. Build | Run `/goal` to build slice by slice on a feature branch, writing risk-proportionate tests and running the repo gate until green. | PreToolUse [guards](/reference/guards), `.githooks/pre-commit`, and `scripts/gate.sh`. |
+| 3. Verify | Tier 1: the session proves the live behaviour directly. Tier 2+: `/verify` (or an independent `Verifier` subagent) runs acceptance checks on the real artifact and reads the diff. Findings count only with concrete command output. | Independent verifier rule and [Enforcement matrix](/reference/enforcement). |
+| 4. Merge & Compound | Merge once required CI checks pass on the exact head commit, delete the branch, and deploy if configured. Run `/learn` (or `standards-feedback`) whenever a recurring correction should become a versioned rule, test, or guard. | Forge branch protection, merge-commit policy, and [The quality funnel](/explanation/quality-funnel). |
+| 5. Compact / Hand over | Use native `/compact` between milestones in long sessions, or write a concise handoff near the context budget (~250k tokens) rather than dragging bloated context forward. | Context budget reminder and optional `watcher/practice-watch` ([Overnight & unattended runs](/guides/overnight)). |
 
 Steps 2–4 repeat slice by slice. Each subsequent pull request starts from merged `main`, keeping diffs small and reviewable.
 
