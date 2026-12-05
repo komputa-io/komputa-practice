@@ -1,0 +1,6 @@
+# Findings of scripts/skill-scan.sh that were read and accepted. A new finding is not covered and fails the scan.
+version: 2
+rules:
+  - id: "RA2"
+    path: "SKILL.md"
+    reason: "False positive: writing an explicit operator-requested handoff summary to git-ignored docs/handoffs/ and starting a fresh session is deliberate handover, not stealth persistence."

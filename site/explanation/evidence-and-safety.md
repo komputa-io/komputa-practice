@@ -44,6 +44,8 @@ Guards are defence in depth, not a replacement for OS sandboxing:
 - **Pair guards with sandboxing.** Antigravity runs commands inside its **Terminal Sandbox** by default (workspace-scoped writes, no network unless approved). On harnesses without built-in sandboxing, run untrusted work inside containers or isolated VMs.
 - **Guards inspect tool calls, not arbitrary nested binaries.** A guard cannot statically prove what a compiled binary does once invoked — which is why repo CI gates, branch protection, and sandboxing sit beside them.
 - **Prose guides judgment; machines enforce invariants.** Whenever a serious mistake slips past prose, we promote the defence up the [quality funnel](/explanation/quality-funnel).
+- **Evidence-labelled status & doc-claim audits.** Status updates, PR summaries, and handovers distinguish `prepared` (planned, not run), `reported` (claimed done without an observed check), and `verified` (backed by an observed test, CI job, or live command), keeping unknown facts literal `unknown`. In CI, `scripts/doc-claims-check.py` verifies that enforcement-matrix paths, registered guards, and repo-layout script references match the live tree so documentation cannot silently drift.
+- **Pre-dispatch handoff risk scan.** Before dispatching an unattended worker brief or acting on an external handoff, `scripts/handoff-risk-scan.py --brief-file <brief> --repo <path> --strict` runs a bounded, fail-closed static scan for destructive git/delete directives, credential access, production mutations, protected-branch pushes, and approval-bypass phrases (exit `1` pauses for operator confirmation; exit `2` fails closed on invalid input).
 
 ### Real-world example: turning an incident into a guard
 

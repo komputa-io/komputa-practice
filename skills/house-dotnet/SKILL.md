@@ -43,6 +43,7 @@ left side, write the right side:
 | `EnforceCodeStyleInBuild` only in CI | Always on. |
 | CSharpier | `dotnet format`. |
 | `Task.WhenAll` over an unbounded collection | `Parallel.ForEachAsync` with `MaxDegreeOfParallelism`, or a bounded `Channel`. |
+| Client polling / long polling for live updates, or raw WebSockets for rooms | `TypedResults.ServerSentEvents` (.NET 10) for server-to-client push; SignalR `MapHub` for bidirectional interactive sessions ([endpoints.md](references/endpoints.md)). |
 
 ## References
 

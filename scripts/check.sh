@@ -234,6 +234,7 @@ step 'skill descriptions' skill_descriptions
 step 'trigger evals' trigger_evals
 # The process playbooks: structure always; named skills against the installed ones where any are found.
 step 'playbooks' python3 scripts/playbooks.py check
+step 'doc claims' python3 scripts/doc-claims-check.py
 step 'trivy' trivy_scan
 step 'shell tests' run_tests
 

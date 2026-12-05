@@ -29,7 +29,11 @@ case $1 in
     exit "${STUB_SEND_RC:-0}"
     ;;
   label) exit 0 ;;
-  run) [[ -z ${STUB_RUN_FAIL-} ]] || exit 1; printf '{"address":"t8"}' ;;
+  run)
+    [[ -z ${STUB_RUN_FAIL-} ]] || exit 1
+    [[ -z ${STUB_RUN_FAIL_RE-} || ! $* =~ $STUB_RUN_FAIL_RE ]] || exit 1
+    printf '{"address":"t8"}'
+    ;;
 esac
 EOF
 printf '#!/bin/bash\nprintf "%%s\\n" "$*" >>"$STUB_LOG"\n' >"$T/bin/systemctl"
@@ -338,6 +342,74 @@ unset STUB_LS_LIVE STUB_GET_a1 STUB_GET_a2 STUB_GET_a3 STUB_GET_a4 STUB_GET_a5 S
 # A pass watches a live top-level Pi session too when WATCH_AUTO_ADOPT=1.
 WATCH_AUTO_ADOPT=1 STUB_LS_LIVE='{"terminals":[{"address":"p1"}]}' STUB_GET=$(get live working 1) STUB_GET_p1=$(term p1 "" /opt/pi/pi '{}') watch pass --apply
 ok "a top-level Pi session is watched as the lead" logged '^label p1 watch=on watch.nudges=0 watch.alerted= watch.handoff= lead=1 watch.pid=$'
+
+# Antigravity (agy): '>' input box with '? for shortcuts' footer is accepted when empty and refused on draft.
+# Telemetry comes from the live process's transcript (/proc/<pid>/fd -> presence/<id>.lock -> transcript.jsonl);
+# handoff triggers at WATCH_AGY_MAX_CHECKPOINTS (default 3), never on screen-scraped ctx or turn count by default.
+agy_box() { printf '%s\n> %s\n%s\n? for shortcuts                                                auto · Model · medium\n' "$rule" "${1-}" "$rule"; }
+agy_get() { jq -nc --arg s "$1" --argjson ms "$((now - $2 * 60000))" --argjson t "$3" --argjson p "$4" --argjson l "${5:-{\}}" \
+  '{address:"t7", state:"live", status:{app:"antigravity", state:$s}, status_ms:$ms, turn:$t, cwd:"/repo", foreground:{argv:["/usr/bin/agy"], pid:$p}, labels:({watch:"on"} + $l)}'; }
+mkdir -p "$T/proc/4242/fd" "$T/agy/presence" "$T/agy/brain/conv-1/.system_generated/logs"
+ln -s "$T/agy/presence/conv-1.lock" "$T/proc/4242/fd/85"
+agy_tx="$T/agy/brain/conv-1/.system_generated/logs/transcript.jsonl"
+# 2 checkpoints + 480k context + 60 turns: under the 3-checkpoint cap, no handover even with literal "ctx 300k" on screen.
+cat >"$agy_tx" <<'EOF'
+{"type":"PLANNER_RESPONSE","input_tokens":5000,"cache_read_tokens":505000}
+{"type":"CHECKPOINT","input_tokens":10000,"cache_read_tokens":500000,"output_tokens":7500}
+{"type":"PLANNER_RESPONSE","input_tokens":4000,"cache_read_tokens":504000}
+{"type":"CHECKPOINT","input_tokens":9000,"cache_read_tokens":501000,"output_tokens":8000}
+{"type":"PLANNER_RESPONSE","input_tokens":3000,"cache_read_tokens":477000}
+123
+{"truncated_partial_line":
+EOF
+STUB_READ="$(printf 'ctx 300k in chat text\n')$(agy_box '')" STUB_GET=$(agy_get "done" 5 60 4242) \
+WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" watch pass --apply
+ok "Antigravity under checkpoint cap gets no handover (even at 480k ctx, 60 turns, and screen ctx 300k)" not_logged '^send t7'
+# String .status (as returned by hc ls) still identifies Antigravity via argv[0] and does not fall back to screen-scraped ctx.
+agy_str_status=$(jq -nc --argjson ms "$((now - 5 * 60000))" '{address:"t7", state:"live", status:"done", status_ms:$ms, turn:10, cwd:"/repo", foreground:{argv:["/usr/bin/agy"], pid:4242}, labels:{watch:"on"}}')
+STUB_READ="$(printf 'ctx 300k in chat text\n')$(agy_box '')" STUB_GET=$agy_str_status \
+WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" watch pass --apply
+ok "Antigravity with string status is still recognised and ignores screen ctx 300k" not_logged '^send t7'
+# WATCH_AGY_TURNS does not override live transcript metrics below the checkpoint cap.
+STUB_READ=$(agy_box '') STUB_GET=$(agy_get "done" 5 60 4242) \
+WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" WATCH_AGY_TURNS=40 watch pass --apply
+ok "WATCH_AGY_TURNS stays a fallback when live transcript metrics are under checkpoint cap" not_logged '^send t7'
+# status reports live Antigravity ctx and checkpoint count alongside the standard columns.
+LS='{"terminals":[{"address":"t7","agent":"antigravity","state":"live","status":"done","cwd":"/repo"}]}' \
+  STUB_GET_t7=$(agy_get "done" 5 60 4242 '{"watch.nudges":"2"}') \
+  WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" watch status
+ok "status appends live Antigravity ctx and checkpoint count" grep -q $'^t7\twatch=on\tlive\tdone\tnudges=2\t/repo\tctx=480k\tckpt=2$' "$T/out"
+# CHECKPOINT as the final entry reports post-compaction output_tokens (9k), not pre-compaction input_tokens (512k).
+printf '{"type":"CHECKPOINT","input_tokens":8000,"cache_read_tokens":504000,"output_tokens":9200}\n' >>"$agy_tx"
+LS='{"terminals":[{"address":"t7","agent":"antigravity","state":"live","status":"done","cwd":"/repo"}]}' \
+  STUB_GET_t7=$(agy_get "done" 5 60 4242 '{"watch.nudges":"2"}') \
+  WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" watch status
+ok "status reports post-compaction size when CHECKPOINT is the final transcript entry" grep -q $'^t7\twatch=on\tlive\tdone\tnudges=2\t/repo\tctx=9k\tckpt=3$' "$T/out"
+# At 3 checkpoints (default cap), a one-shot checkpoint handoff request is sent and labelled watch.handoff=3c.
+printf '{"type":"PLANNER_RESPONSE","input_tokens":2000,"cache_read_tokens":158000}\n' >>"$agy_tx"
+STUB_READ=$(agy_box '') STUB_GET=$(agy_get "done" 5 60 4242) \
+WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" watch pass --apply
+ok "Antigravity at 3 checkpoints gets a handoff request" logged '^send t7 \[practice-watch\] This session has auto-compacted 3 times (cap 3; current context 160k tokens)'
+ok "Antigravity checkpoint handoff records watch.handoff=3c" logged '^label t7 watch.handoff=3c$'
+STUB_READ=$(agy_box 'draft text') STUB_GET=$(agy_get "done" 5 60 4242) \
+WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" watch pass --apply
+ok "an Antigravity draft blocks the handoff send" not_logged '^send t7'
+STUB_READ=$(agy_box '') STUB_GET=$(agy_get "done" 5 60 4242) \
+WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" WATCH_AGY_MAX_CHECKPOINTS=0 watch pass --apply
+ok "WATCH_AGY_MAX_CHECKPOINTS=0 disables checkpoint handover" not_logged '^send t7'
+# Opt-in WATCH_AGY_TURNS fallback still triggers when explicitly enabled.
+STUB_READ=$(agy_box '') STUB_GET=$(agy_get "done" 5 45 999999) \
+WATCH_PROC_ROOT="$T/proc" WATCH_AGY_DIR="$T/agy" WATCH_AGY_TURNS=40 watch pass --apply
+ok "opt-in WATCH_AGY_TURNS triggers turn-cap handoff when enabled" logged '^send t7 \[practice-watch\] This session is at turn 45, past the 40-turn cap'
+ok "opt-in turn-cap handoff records watch.handoff=45t" logged '^label t7 watch.handoff=45t$'
+
+# Handover falls back to PATH when hc run fails because the old session's versioned argv[0] path disappeared after an upgrade.
+printf '#!/bin/bash\nexit 0\n' >"$T/bin/agy"
+chmod +x "$T/bin/agy"
+printf 'handoff notes\n' >"$T/handoff.md"
+STUB_RUN_FAIL_RE='/gone/old-version/agy' STUB_GET=$(jq -nc '{address:"t7", state:"live", status:{app:"antigravity", state:"done"}, cwd:"/repo", space:"s1", tab:"1", foreground:{pid:999999, argv:["/gone/old-version/agy", "--model", "auto", "-i", "old handoff"]}, labels:{watch:"on", lead:"1"}}') \
+STUB_GET_t8='{"state":"live"}' watch handover "$T/handoff.md" t7 --apply
+ok "handover retries stale argv[0] via PATH with -i and drops old -i prompt" logged "-- $T/bin/agy --model auto -i Continue the work from the handoff at $T/handoff.md"
 
 # watcherctl: a dry run writes nothing; install writes both units for the release export and refuses without it; uninstall removes them.
 mkdir -p "$T/runner/current/watcher"

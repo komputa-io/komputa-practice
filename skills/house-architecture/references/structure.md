@@ -130,3 +130,16 @@ a plan into a queue or into merge conflicts.
   journal from a stored offset, idempotent per event. A failed projection stops
   and alerts.
 - **Do not restructure code that is being retired.**
+
+## Backend-to-frontend live updates
+
+Choose the simplest mechanism that fits the interaction:
+
+1. **Plain HTTP + query invalidation on mutation** when only the active tab changes state and no live server push is needed.
+2. **Server-Sent Events (`text/event-stream` / `EventSource`)** as the default for one-way server-to-client push: job progress, indexing/warm-up status, log tails, dashboard refreshes, notifications, inbox updates, and LLM streaming. Use **one shared stream per app/tab** (never one per card or component), emit periodic `: keepalive\n\n` heartbeats (15–30 s) so reverse proxies do not drop idle streams, honour cancellation/disconnect immediately, and reconcile state on reconnect (`Last-Event-ID` or fresh snapshot).
+3. **SignalR** (on ASP.NET Core backends) or **WebSockets** (non-.NET) when the session is genuinely bidirectional or high-frequency interactive (multiplayer/collaborative editing, live presence/cursors, interactive rooms). On .NET, prefer SignalR over raw WebSockets for typed hubs, group fan-out, auth integration, and automatic reconnect.
+4. **No long polling** (`GET /wait` held open for 30–60 s): SSE outperforms it on reconnect, HTTP/2 multiplexing, proxy compatibility, and server simplicity everywhere we deploy.
+5. **No unconditional client polling** (`refetchInterval`, `setInterval`, `hx-trigger="every Ns"`) against backends we own. Narrow exceptions require a comment or ADR:
+   - Static/CDN version checks where no app-server stream exists (≥ 5 min interval or window-focus only).
+   - Strictly bounded active-job fallback against a third-party/stateless upstream that cannot hold a stream (stops immediately on idle/terminal state, ≥ 5 s interval, paused when `document.hidden`).
+   - Server-side background loops (`PeriodicTimer`, cron jobs) and pure local UI clocks (zero network calls) are not client-to-backend polling.

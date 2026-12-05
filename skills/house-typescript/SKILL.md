@@ -28,6 +28,7 @@ left side, write the right side:
 | zod 3 (`z.string().email()`, `message`) | zod 4 (`z.email()`, `error`). |
 | zod `.brand<>()` | One `readonly __brand` shape, produced by a parse function or zod `.transform()`. |
 | `fetch` in `useEffect` | TanStack Query in a Client Component. |
+| Unconditional `refetchInterval`, `setInterval(fetch, …)`, or long polling against our API | One shared `EventSource` (SSE) or SignalR `HubConnection` per app invalidating TanStack Query keys ([react.md](references/react.md)). |
 | Business logic in a route handler, a Server Action or a component | The API's use cases, called through the generated client. A Server Action is a thin adapter over that call. |
 | React Context for server data | TanStack Query. Context only for preferences such as theme or locale. |
 | `forwardRef`, `<Ctx.Provider>` | React 19: `ref` as a prop, `<Ctx value={…}>`. |

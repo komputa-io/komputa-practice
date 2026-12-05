@@ -11,6 +11,13 @@
   the first mutation.
 - **React Context holds preferences only** (theme, locale, layout choices).
   Server data never goes in Context.
+- **Live updates come from one shared SSE (`EventSource`) or SignalR
+  (`HubConnection`) per app**, never one connection per card or unconditional
+  `refetchInterval` / `setInterval` polling against our own API. Route incoming
+  events into `queryClient.invalidateQueries` (or direct cache updates) and
+  reconcile on reconnect. Only static CDN version checks (≥ 5 min or focus) or
+  bounded third-party fallbacks (conditional, ≥ 5 s, paused on `document.hidden`,
+  justified in a comment) may poll.
 
 ## Components
 

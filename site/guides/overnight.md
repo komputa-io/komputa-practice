@@ -34,7 +34,9 @@ Use this guide when a multi-PR program should keep progressing while you are awa
    |---|---|---|
    | `WATCH_AUTO_ADOPT` | `0` (opt-in) | Set to `1` only if you want every unlabelled top-level agent session automatically placed on the watch |
    | `WATCH_MAX_HANDOVERS` | `3` | Maximum handover generations (`watch.gen`) before alerting instead of spawning another session |
-   | `WATCH_CTX_K` | `250` | Context threshold (in thousands of tokens) that triggers a handover request |
+   | `WATCH_CTX_K` | `250` | Context threshold (in thousands of tokens) that triggers a handover request on Claude Code and Pi |
+   | `WATCH_AGY_MAX_CHECKPOINTS` | `3` | Auto-compaction (`CHECKPOINT`) count in an Antigravity transcript that triggers a handover request (`0` disables) |
+   | `WATCH_AGY_TURNS` | `0` | Optional fallback turn cap for Antigravity when transcript metrics are unavailable (`0` disables) |
    | `WATCH_QUIET_MIN` | `30` | Idle minutes before sending a nudge |
    | `WATCH_MAX_NUDGES` | `12` | Maximum nudges before raising an alert |
    | `WATCH_CLOSE_H` | `3` | Hours an old handed-over session (`watch.old=1`) stays idle before its pane closes |
@@ -51,7 +53,7 @@ Use this guide when a multi-PR program should keep progressing while you are awa
 
 4. **Leave it running.** Every 5 minutes, `practice-watch pass --apply`:
    - Leaves working or recently active terminals alone.
-   - Requests a structured handoff when context exceeds `WATCH_CTX_K` (250k tokens) and starts a fresh lead from that handoff via `practice-watch handover` (up to `WATCH_MAX_HANDOVERS`, default `3`), stopping leftover shells by PID unless preserved with `--keep`.
+   - Requests a structured handoff when context exceeds `WATCH_CTX_K` (250k tokens on Claude Code/Pi) or when an Antigravity session reaches `WATCH_AGY_MAX_CHECKPOINTS` auto-compactions (default `3`; live `ctx` and `ckpt` counts show in `practice-watch status`), then starts a fresh lead from that handoff via `practice-watch handover` (up to `WATCH_MAX_HANDOVERS`, default `3`), stopping leftover shells by PID unless preserved with `--keep`.
    - Nudges an idle terminal with work remaining only when its input prompt is safe (never typing over you).
    - Fires one alert via `WATCH_ALERT_CMD` (including the redacted last reply from `scripts/last-reply.mjs`) if the session is blocked, out of nudges, ended, or explicitly marked `watch=waits`.
 

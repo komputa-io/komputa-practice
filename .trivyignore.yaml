@@ -94,3 +94,13 @@ vulnerabilities:
       - "pkg:npm/tar@7.5.22"
     expired_at: 2026-12-09T00:00:00Z
     statement: "Dev only (Blume docs build, no untrusted tar extraction). Fix 8.0.2 published 2026-11-28; waiting for 7-day npm cooldown to expire on 2026-12-06."
+  - id: CVE-2026-137198
+    purls:
+      - "pkg:npm/cross-spawn@7.0.6"
+    expired_at: 2026-12-12T00:00:00Z
+    statement: "Dev only (Blume docs build on Linux CI; Windows argument injection does not execute in Linux builds). Fix 7.1.0 is within the 7-day npm release cooldown."
+  - id: CVE-2026-144292
+    purls:
+      - "pkg:npm/dompurify@3.4.17"
+    expired_at: 2026-12-12T00:00:00Z
+    statement: "Dev only (Blume static docs build over versioned repo markdown, no untrusted runtime HTML). Fix 3.5.0 is within the 7-day npm release cooldown."

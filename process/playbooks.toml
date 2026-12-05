@@ -252,6 +252,18 @@ do = "Run the `briefing` skill (`scripts/sitrep-brief.py`, active sessions/conve
 before = "Read the project checkpoint first"
 skill = "briefing"
 
+[[scenario]]
+id = "handover"
+title = "Hand over to a fresh session"
+tier = 1
+triggers = ["handover", "hand off to a fresh session", "start a fresh session", "roll over this session", "context is heavy", "new session prompt"]
+done_check = "Is the handoff file written in docs/handoffs/ with evidence-labelled state, and is the fresh session started or primed?"
+why = "Long sessions reread full context on every turn; structured handovers keep quality high and token cost low without losing work."
+
+[[scenario.step]]
+do = "Run the `handover` skill to write `docs/handoffs/<date>-<slug>.md` and roll over via `practice-watch handover` (in Herdr) or a fresh starter prompt."
+skill = "handover"
+
 # Optional pstack internal skills (covered by pstack playbooks when pstack is installed).
 [covered]
 "principle-*" = "Standing pstack principles loaded by poteto-mode."

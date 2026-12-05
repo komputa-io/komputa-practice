@@ -203,5 +203,22 @@
   "skills": [
    "briefing"
   ]
+ },
+ {
+  "id": "handover",
+  "title": "Hand over to a fresh session",
+  "tier": 1,
+  "triggers": [
+   "handover",
+   "hand off to a fresh session",
+   "start a fresh session",
+   "roll over this session",
+   "context is heavy",
+   "new session prompt"
+  ],
+  "done_check": "Is the handoff file written in docs/handoffs/ with evidence-labelled state, and is the fresh session started or primed?",
+  "skills": [
+   "handover"
+  ]
  }
 ]

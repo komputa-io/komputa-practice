@@ -71,3 +71,10 @@ value = "A fast, read-only operator briefing across active agent sessions, Herdr
 how = "Runs `scripts/sitrep-brief.py`, inspects recent Antigravity conversations/transcripts and Herdr panes, peeks at alerts without advancing watermarks, and puts blockers and operator decisions first."
 when = "Starting work, returning after an away or overnight run, or asking for a sitrep or catch-up at any time of day."
 example = "Give me a briefing on what happened overnight and what needs my attention."
+
+[skill.handover]
+role = "Any role"
+value = "Clean session rollover: writes an evidence-labelled handoff file and launches or primes a fresh session."
+how = "Writes a bounded handoff in `docs/handoffs/` and rolls over via `practice-watch handover` in Herdr or prints a ready-to-paste starter prompt."
+when = "Context is heavy, after multi-PR milestones, or when `practice-watch` requests a handover."
+example = "Write a handover and start a fresh session."

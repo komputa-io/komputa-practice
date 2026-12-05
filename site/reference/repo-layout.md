@@ -23,6 +23,7 @@ Each path in the `komputa-practice` repository and what it owns.
 | `skills/standards-feedback/` | Classifies recurring PR review findings into repo fixes, house rules, template checks, or guards. |
 | `skills/practice-help/` | Advises on tier, matching playbook, skills, and docs for a piece of work without starting edits. |
 | `skills/briefing/` | On-demand, read-only operator briefing across active agent sessions, Herdr panes, commits, open PRs, and alerts (replaces the retired Sitrep skill). |
+| `skills/handover/` | Clean session rollover: writes an evidence-labelled handoff file in `docs/handoffs/` and starts a fresh session via `practice-watch handover` (in Herdr) or a ready-to-paste starter prompt. |
 | `skills/herdr/` | Herdr multi-worker skill, `hc` worker templates (`owner`, `implementer`, `fixer`, `reviewer`), trigger evals, and helper scripts (`role-args.sh`, `operator-run.sh`, `compare-screens.sh`, `merge-on-green.sh`, `report-to.sh`, `stall-watch.sh`). |
 | `adapters/antigravity/` | Primary native Antigravity plugin: `plugin.json`, root `hooks.json`, `dispatch.mjs` (runs `gates/` fail-closed on Antigravity `PreToolUse` events), `nudge.mjs` (`PreInvocation` playbook nudges), `stop-check.mjs` (opt-in `KOMPUTA_STOP_CHECK=1` stop check), `rules/AGENTS.md`, `antigravity.test.sh`, and `README.md`. |
 | `adapters/pi/` | Pi extension in full parity: `index.ts`, `dispatch.ts` (runs `gates/` fail-closed), `imports.ts` (`@path` expansion), `background.ts` (`bash_background`), `budget.ts` (context cap notice), `nudge.ts` / `nudge-hook.ts` / `nudge-rules.json`, `reply.ts`, tests, and `README.md`. |
@@ -49,6 +50,8 @@ Each path in the `komputa-practice` repository and what it owns.
 | `scripts/check-branch-name.sh` | Validates `<kind>/<name>` branch names (and issue numbers on `feat/` and `fix/`) in CI (`scripts/ci-pr-checks.sh`) and local git hooks. |
 | `scripts/ci-pr-checks.sh` | Pull request CI checks: branch-name validation and scrub-check enforcement (fails if `SCRUB_DENYLIST` is empty). |
 | `scripts/check-skill-refs.sh` | Verifies every skill cross-reference inside `skills/`. |
+| `scripts/doc-claims-check.py` | Deterministic documentation claim audit run in `scripts/check.sh`: verifies enforcement-matrix paths, `gates.json` guard parity, and repo-layout script references. Tested by `scripts/tests/doc-claims-check.test.sh`. |
+| `scripts/handoff-risk-scan.py` | Fail-closed static risk scanner (`--brief-file`, `--brief-stdin`, `--repo`, `--strict`, `--json`) for unattended worker briefs and external handoffs. Tested by `scripts/tests/handoff-risk-scan.test.sh`. |
 | `scripts/playbooks.py` | Generates `adapters/pi/nudge-rules.json`, template project playbooks, and docs playbook pages, and checks parity via `playbooks.py check`. |
 | `scripts/last-reply.mjs` | Reads and redacts the last assistant reply from Antigravity, Pi, or Claude Code transcripts for Operator Inbox alerts. |
 | `scripts/alert-webhook.sh` | Pluggable webhook notifier (`WATCH_ALERT_CMD`) supporting Mattermost, Slack, ntfy, or generic JSON payloads. |

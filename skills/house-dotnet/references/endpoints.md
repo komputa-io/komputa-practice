@@ -86,3 +86,18 @@ _goal = result.Value;
   boundary.
 - **A page passes a real token**: a `CancellationTokenSource` that the page
   cancels when it is disposed. `CancellationToken.None` belongs in tests only.
+
+## Live updates (SSE and SignalR)
+
+- **Default to Server-Sent Events** (`TypedResults.ServerSentEvents` in .NET 10)
+  for one-way server-to-client updates (job progress, indexing/warm-up state,
+  notifications, cache-invalidation hints). Stream from a bounded per-subscriber
+  `Channel<T>` (dropping or coalescing slow consumers rather than buffering
+  unboundedly), emit periodic keepalives, and pass `HttpContext.RequestAborted`
+  so disconnected clients tear down immediately.
+- **Use SignalR (`MapHub`)** for bidirectional or interactive sessions
+  (collaborative editing, live presence/cursors, interactive rooms) instead of
+  raw WebSockets. Authenticate hubs through the same identity policy as HTTP
+  endpoints and scope broadcasts to verified tenant/user groups.
+- **Do not add long-polling endpoints** or ask front ends to poll our API on a
+  fixed interval (`house-architecture`).

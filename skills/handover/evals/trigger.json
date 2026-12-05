@@ -1,0 +1,22 @@
+[
+  {
+    "query": "Context is getting heavy — let's do a handover and start a fresh session.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a handoff file and roll this Herdr pane over to a new session.",
+    "should_trigger": true
+  },
+  {
+    "query": "Give me a starter prompt for a fresh session after this release.",
+    "should_trigger": true
+  },
+  {
+    "query": "Give me a morning briefing on what happened overnight.",
+    "should_trigger": false
+  },
+  {
+    "query": "Fix the failing unit test in auth.py and open a PR.",
+    "should_trigger": false
+  }
+]

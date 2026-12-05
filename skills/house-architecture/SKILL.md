@@ -77,6 +77,11 @@ Read the linked reference before applying a rule in depth.
   shared one.
 - Non-product helper scripts live in top-level `tools/`, outside the product
   build but still covered by the repo's lint and secret scans.
+- Backend-to-frontend live updates default to **Server-Sent Events** (`text/event-stream`)
+  for server-to-client push and **SignalR** (`.NET`) or **WebSockets** (non-`.NET`) for
+  bidirectional interactive sessions. Avoid long polling and ban unconditional client
+  polling (`refetchInterval` / `setInterval` / `hx-trigger="every Ns"`) against backends
+  we own; narrow exceptions require a comment or ADR.
 
 **Domain and style** ([references/domain.md](references/domain.md))
 - Functional core, imperative shell: decisions and calculations are pure and

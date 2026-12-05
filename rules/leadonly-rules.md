@@ -12,6 +12,7 @@ Machine checks backing these rules are listed in `docs/enforcement-matrix.md`.
   2. `fix-rounds: <n> failed on <check>` — two fix rounds failed the same check (one round for a `local` model, whose PRs always get an independent verifier).
   State the reason in your reply. Do not escalate routine edits.
 - **Visual changes:** Any brief that modifies UI links the approved design board or mock-up so the owner and verifier can run `compare-screens` against it.
+- **Pre-dispatch risk scan & evidence status:** Before dispatching an unattended worker brief or acting on an external handoff, run `scripts/handoff-risk-scan.py --brief-file <brief> --repo <path> --strict` (exit `1` pauses for operator confirmation; exit `2` fails closed on invalid input). Require worker summaries and handovers to state whether each item is `prepared`, `reported`, or `verified` (with the observed command or CI run) rather than collapsing planned work into "done".
 
 ## Context and waiting discipline
 

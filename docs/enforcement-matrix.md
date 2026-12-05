@@ -21,7 +21,7 @@ All guards follow `gates/CONTRACT.md`: fail-closed on malformed payloads or inte
 | Rule | What holds it |
 |---|---|
 | Process playbooks suggest the matching tier and skills once per scenario | `adapters/antigravity/nudge.mjs` (`PreInvocation`), `adapters/pi/nudge.ts`, and `gates/nudge-prompt.sh` (`UserPromptSubmit`), all reading `adapters/pi/nudge-rules.json` generated from `process/playbooks.toml` |
-| Context budget (300k for workers, 250k for interactive sessions) | On Pi, `adapters/pi/budget.ts` posts one notice at cap (`adapters/pi/budget.test.sh`). On watched sessions, `watcher/practice-watch` requests handover past `WATCH_CTX_K` (capped by `WATCH_MAX_HANDOVERS`) |
+| Context budget (300k for workers, 250k for Claude/Pi leads; checkpoint cap for Antigravity) | On Pi, `adapters/pi/budget.ts` posts one notice at cap (`adapters/pi/budget.test.sh`). On watched sessions, `watcher/practice-watch` requests handover past `WATCH_CTX_K` (Claude/Pi) or `WATCH_AGY_MAX_CHECKPOINTS` (Antigravity transcript checkpoints, default `3`), capped by `WATCH_MAX_HANDOVERS` |
 | Handover leaves no stray background shells | `watcher/practice-watch handover` terminates leftover shells in the session's process group by PID (`--keep` to preserve one), tested by `watcher/practice-watch.test.sh` |
 
 ## Repository, Copier template & CI checks
@@ -33,6 +33,8 @@ All guards follow `gates/CONTRACT.md`: fail-closed on malformed payloads or inte
 | Every repo check runs on every PR | `scripts/check.sh` (`check`, `template`, `docs`, `Duplicate code` jobs in `.onedev-buildspec.yml`, enforced by branch protection on `main`) |
 | Herdr skill, worker templates, and `role-args` name no hardcoded model | `no_model_names` in `scripts/check.sh` (`docs/model-selection.md`) |
 | Process playbooks, skill metadata, prompt-nudge rules, and template project playbooks stay in step | `scripts/playbooks.py check` in `scripts/check.sh`, tested by `scripts/tests/playbooks.test.sh` |
+| Enforcement matrix paths, registered guards, and repo-layout script references match live files | `scripts/doc-claims-check.py` in `scripts/check.sh`, tested by `scripts/tests/doc-claims-check.test.sh` |
+| Unattended worker briefs and external handoffs are scanned for destructive, credential, or prod-mutation directives | `scripts/handoff-risk-scan.py` (opt-in `--strict` pre-dispatch gate; fail-closed exit 2 on invalid input), tested by `scripts/tests/handoff-risk-scan.test.sh` |
 | Live guard copies match the repo across Antigravity, Pi, and Claude Code | `gates/check-live.sh` and `scripts/install.sh`, tested by `gates/check-live.test.sh` and `scripts/tests/install.test.sh` |
 | Workstation watcher runs a release export, never a mutable working checkout | `watcher/watcherctl` enforces `runner/current` (`watcher/practice-watch.test.sh`) |
 | Template releases tag only after canary jobs pass | `scripts/release.sh` refuses without a canary pass record for that commit (`docs/release.md`) |

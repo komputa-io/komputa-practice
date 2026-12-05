@@ -37,6 +37,7 @@ left side, write the right side:
 | `pip install`, `requirements.txt` | uv with a committed `uv.lock`. |
 | A dependency with no upper bound | A floor and the next major as ceiling (next minor below 1.0). |
 | The Django ORM outside Django, SQLModel | SQLAlchemy 2.0 ([data.md](references/data.md)). |
+| Polling or long-polling endpoints for live progress or updates | FastAPI `StreamingResponse(..., media_type="text/event-stream")` (SSE) with periodic `: keepalive` comments and `request.is_disconnected()` teardown. |
 
 ## References
 
