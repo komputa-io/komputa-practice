@@ -18,17 +18,17 @@ example = "Add a function that parses the invoice CSV following the house Python
 
 [skill.house-typescript]
 role = "Developer"
-value = "TypeScript, React, and Next.js code that validates at boundaries and stays maintainable."
-how = "Guides openapi-fetch and zod at API boundaries, a single Result and ApiError shape, branded types, React 19 patterns, MSW/vitest/Playwright tests, and 7-day package cooldown."
-when = "Writing, changing, or reviewing TypeScript, React components, Next.js pages, or frontend tests."
-example = "Build the billing settings screen following the house TypeScript rules."
+value = "TypeScript, React, Next.js, and PWA code that validates at boundaries and stays maintainable."
+how = "Guides openapi-fetch and zod at API boundaries, a single Result and ApiError shape, branded types, React 19 patterns, installable PWAs with workspace-scoped IndexedDB offline outboxes, MSW/vitest/Playwright tests, and 7-day package cooldown."
+when = "Writing, changing, or reviewing TypeScript, React components, Next.js pages, PWA Service Workers/offline outboxes, or frontend tests."
+example = "Build the billing settings screen or offline IndexedDB mutation outbox following the house TypeScript rules."
 
 [skill.house-dotnet]
 role = "Developer"
-value = "C# and .NET code using consistent slices, typed results, and house analyzers."
-how = "Guides ASP.NET Core minimal APIs with ErrorOr and TypedResults, Vogen value objects, Scrutor decorators, EF Core with named query filters, TUnit + Testcontainers, and central package management."
-when = "Writing, changing, or reviewing C# or .NET services, libraries, or solution configuration."
-example = "Add a minimal API endpoint that returns the invoice total following the house .NET rules."
+value = "C# and .NET backend services and Avalonia multi-device clients using consistent slices, typed results, and house analyzers."
+how = "Guides ASP.NET Core minimal APIs with ErrorOr and TypedResults, Vogen value objects, Scrutor decorators, EF Core with named query filters, Avalonia desktop/mobile/WASM clients, offline queues, self-hosted SHA-256 updates, TUnit + Testcontainers, and central package management."
+when = "Writing, changing, or reviewing C# or .NET services, Avalonia desktop/mobile/WASM clients, libraries, or solution configuration."
+example = "Add a minimal API endpoint that returns the invoice total, or harden the Avalonia desktop and Android client following the house .NET rules."
 
 [skill.house-shell]
 role = "DevOps"

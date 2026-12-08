@@ -61,7 +61,32 @@ layout on day one.
   log line and the span run for every caller.
 - **A remote client** (a phone or desktop app, a browser front end) **reaches
   the use cases only through the API host**, with a client generated from the
-  API's contract. It never holds a copy of a business rule.
+  API's contract or sharing a zero-dependency `<App>.Contracts` package. It
+  never holds a copy of a business rule.
+- **Pick one of two sanctioned multi-device client shapes** (record the choice
+  in `AGENTS.md` or an ADR when adding a second client head):
+  1. **Native shared-UI multi-head**: one shared UI core (`<App>.App.Core`) with
+     thin Desktop and native Mobile/Tablet heads (for example Avalonia Desktop +
+     Android) when offline media, hardware acceleration, or OS background
+     services are central.
+  2. **Desktop + Web/WASM/PWA**: a native Desktop app (full client or companion)
+     paired with a responsive Web/PWA or WASM front end (plus an optional
+     lightweight phone companion) sharing the same API contract and design
+     tokens.
+- **Keep localhost hardware bridges strictly isolated**: when a browser client
+  needs local OS/hardware access (audio capture, local devices, local files),
+  expose a loopback-only (`127.0.0.1`) bridge from the desktop companion with an
+  explicit `Origin` allowlist and required custom request header, never an
+  open LAN listener or browser-side workaround.
+- **Gate offline-capable clients with an explicit allowlist, optimistic
+  concurrency, and request-checked idempotency**: allow offline queueing only
+  for reversible, locally authorable mutations — keep irreversible, external,
+  compliance, money, and AI actions strictly online-only. Back offline creates
+  with a tenant-scoped, request-hash-checked `Idempotency-Key` (`409` on key
+  reuse with a different payload) and back offline updates with strong
+  `If-Match` ETags returning `412 Precondition Failed` with the current server
+  snapshot so clients resolve conflicts explicitly instead of overwriting
+  silently.
 - **Add a host when a caller needs it, not before.** The use-case module is
   what keeps that cheap.
 

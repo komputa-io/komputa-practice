@@ -61,7 +61,9 @@ Read the linked reference before applying a rule in depth.
   seam demands it.
 - Keep use-case handlers host-neutral (never pass `HttpContext`, UI state, or
   CLI handles). Each host is a thin adapter that calls the handlers; remote
-  clients go through the API host.
+  clients go through the API host using one of two sanctioned multi-device
+  shapes (shared native Desktop + Mobile, or Desktop + Web/WASM/PWA
+  mobile/tablet) over shared contracts or OpenAPI ([references/structure.md](references/structure.md)).
 - Data shape and scaffold come first: core domain types, read paths, build, lint
   and test setup land before features.
 - Domain rules live in their slice and move to a pure, I/O-free shared core when

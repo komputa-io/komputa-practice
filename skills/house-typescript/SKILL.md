@@ -1,6 +1,6 @@
 ---
 name: house-typescript
-description: "House TypeScript, React 19, and Next.js rules for .ts/.tsx, API boundaries, TanStack Query, vitest/Playwright, ESLint, tsconfig, and package.json. Covers openapi-fetch + zod, Result/ApiError, branded types, MSW, and 7-day package cooldown. Not for language-neutral design."
+description: "House TypeScript, React 19, Next.js, and PWA rules for .ts/.tsx, API boundaries, TanStack Query, offline outboxes, vitest/Playwright, ESLint, tsconfig, and package.json. Covers openapi-fetch + zod, Result/ApiError, branded types, MSW, and 7-day cooldown. Not for language-neutral design."
 metadata:
   author: "Komputa"
   version: "0.1"
@@ -29,6 +29,7 @@ left side, write the right side:
 | zod `.brand<>()` | One `readonly __brand` shape, produced by a parse function or zod `.transform()`. |
 | `fetch` in `useEffect` | TanStack Query in a Client Component. |
 | Unconditional `refetchInterval`, `setInterval(fetch, …)`, or long polling against our API | One shared `EventSource` (SSE) or SignalR `HubConnection` per app invalidating TanStack Query keys ([react.md](references/react.md)). |
+| Unscoped Service Worker API cache, silent offline queueing of irreversible actions, or last-write-wins offline edits | User+tenant-scoped SW caches, explicit offline-writable allowlist, workspace-scoped IndexedDB outbox with FIFO temp-ID remap, `Idempotency-Key` + strong `If-Match` -> `412` conflict modal ([pwa.md](references/pwa.md)). |
 | Business logic in a route handler, a Server Action or a component | The API's use cases, called through the generated client. A Server Action is a thin adapter over that call. |
 | React Context for server data | TanStack Query. Context only for preferences such as theme or locale. |
 | `forwardRef`, `<Ctx.Provider>` | React 19: `ref` as a prop, `<Ctx value={…}>`. |
@@ -45,6 +46,10 @@ left side, write the right side:
   timeouts and aborts.
 - [react.md](references/react.md): React 19, Next.js, TanStack Query, state,
   `/alive` and `/health` route handlers, error boundaries, security headers.
+- [pwa.md](references/pwa.md): installable PWAs, user+tenant-scoped Service
+  Worker caches, safe release updates, offline-writable allowlist, IndexedDB
+  outbox with FIFO temp-ID remapping, `412` conflicts, cross-workspace sign-out
+  protection, and real-SW Playwright offline tests.
 - [tests.md](references/tests.md): vitest, MSW, callback spies, Playwright,
   contract suites.
 - [tooling.md](references/tooling.md): dependencies, tsconfig, ESLint, the

@@ -37,7 +37,7 @@ cp -R /tmp/kp/starter/practice-lite/. .
 rm -rf /tmp/kp
 ```
 
-*(Or copy from a local `komputa-practice` clone / workshop zip into the root of your repo.)*
+*(Or copy from a local `komputa-practice` clone / workshop zip into the root of your repo. `starter/practice-lite/` contains only the drop-in files and never overwrites your project's `README.md`; if your repo already has an `AGENTS.md`, `CLAUDE.md`, `.gitattributes`, or `.claude/settings.json`, back them up or merge instead of overwriting.)*
 
 Then:
 

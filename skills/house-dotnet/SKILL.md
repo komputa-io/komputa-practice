@@ -1,6 +1,6 @@
 ---
 name: house-dotnet
-description: "House C# and .NET rules for ASP.NET Core minimal APIs, EF Core, Aspire, TUnit, analyzers, and NuGet/CPM. Covers ErrorOr, Vogen, Scrutor slices, named query filters, Testcontainers, and lock files. Not for language-neutral design."
+description: "House C# and .NET rules for ASP.NET Core minimal APIs, EF Core, Aspire, Avalonia multi-device clients, TUnit, analyzers, and NuGet/CPM. Covers ErrorOr, Vogen, Scrutor slices, named query filters, Testcontainers, offline queues, updates, and lock files. Not for language-neutral design."
 metadata:
   author: "Komputa"
   version: "0.1"
@@ -44,6 +44,11 @@ left side, write the right side:
 | CSharpier | `dotnet format`. |
 | `Task.WhenAll` over an unbounded collection | `Parallel.ForEachAsync` with `MaxDegreeOfParallelism`, or a bounded `Channel`. |
 | Client polling / long polling for live updates, or raw WebSockets for rooms | `TypedResults.ServerSentEvents` (.NET 10) for server-to-client push; SignalR `MapHub` for bidirectional interactive sessions ([endpoints.md](references/endpoints.md)). |
+| `Dispatcher.UIThread` inside shared Avalonia views; `Window.ShowDialog()` modals | Ban `Dispatcher.UIThread` via `BannedSymbols.txt` and capture it on the UI thread; use an in-window `OverlayHost` ([avalonia.md](references/avalonia.md)). |
+| Bare `EnsureSuccessStatusCode()` in a client API wrapper; unawaited `_ = LoadAsync()` on selection change | Parse RFC 7807 `ProblemDetails` into `ErrorOr<T>` with bounded reads; cancel and replace a per-slot `CancellationTokenSource` ([clients.md](references/clients.md), [avalonia.md](references/avalonia.md)). |
+| Plain-text `session.json` token storage or unverified installer downloads | OS-backed secure storage (Keystore + `AllowBackup=false`, Credential Manager/DPAPI, Keychain, Secret Service; atomic `0600` fallback); streaming SHA-256 verification before handoff ([clients.md](references/clients.md)). |
+| `KeyStore.GetKey(alias, null) as ISecretKey` on Android, or unconditional `IInsetsManager.SafeAreaPadding` | Keep `IKey` directly (`Cipher.Init` takes `IKey`) or `JavaCast<ISecretKey>()` with resilient atomic `0600` fallback; apply custom `SafeAreaPadding` only when `DisplaysEdgeToEdge` and `TranslatePoint((0, 0), topLevel).Y <= 1.0`, clamped and re-evaluated on `SizeChanged` ([clients.md](references/clients.md), [avalonia.md](references/avalonia.md)). |
+| Bare `Uri.TryCreate(input, UriKind.Absolute, out var uri)` on HTTP/S inputs | Verify `uri.Scheme` is `Uri.UriSchemeHttp` or `Uri.UriSchemeHttps`: on Linux, `/path?a=1` parses as a `file://` URI and percent-encodes `?` to `%3F`. |
 
 ## References
 
@@ -59,6 +64,14 @@ Read the one that matches the task:
   predicates, enums, the Domain project.
 - [composition.md](references/composition.md): slices, Scrutor, OpenAPI, options,
   security headers, logging, time, health, meters.
+- [avalonia.md](references/avalonia.md): Avalonia multi-head layout, compiled
+  bindings, MVVM/code-behind, `BannedSymbols.txt`, `ViewsTests`, `OverlayHost`,
+  2D responsive viewports, DPI/GPU fallbacks, global faults, headless & Android
+  emulator tests.
+- [clients.md](references/clients.md): multi-device API clients, pairing & OS
+  secure token storage, offline outboxes & resumable Range downloads, Android
+  foreground services, hardened localhost bridges, and self-hosted SHA-256
+  auto-updates.
 - [tests.md](references/tests.md): TUnit, the database, HTTP fakes, contract
   suites, Verify.
 - [build.md](references/build.md): analyzers, `.editorconfig`, packages, lock

@@ -84,11 +84,28 @@ app, and its API), one trace covers what the user waited for.
 - **Web vitals go on the page-load span** as attributes, so a slow page and its
   slow API call sit in one trace.
 - **Client spans export to a same-origin path proxied to the collector** (web),
-  or to our own authenticated ingest endpoint (mobile). Never a public collector
-  port.
-- **A mobile client buffers spans while offline** and sends them later. Expect
-  clock skew between device and server; order by the trace's structure, not by
-  timestamps alone.
+  or to our own authenticated ingest endpoint (desktop/mobile, e.g.
+  `POST /api/v1/telemetry/traces`). Never a public collector port. The server
+  proxy enforces authentication and a payload size cap, validates the OTLP
+  envelope, and returns `202 Accepted` on collector outage so clients do not
+  retry-storm.
+- **Keep native desktop and mobile clients Go-Dark by default with zero-SDK
+  tracing**: emit spans and W3C `traceparent` headers only when authenticated
+  and the server advertises telemetry enabled. Prefer lightweight standard-library
+  tracing (such as .NET `System.Diagnostics.ActivitySource` + `ActivityListener`
+  serializing OTLP/HTTP JSON directly) over pulling full server OpenTelemetry
+  SDKs into mobile/desktop binaries. Normalize route IDs/GUIDs/tokens to `{id}`
+  and exclude the telemetry ingest route to prevent recursion.
+- **A desktop or mobile client buffers spans while offline** in a bounded queue
+  (for example 256 spans, batched flush on a timer and on app backgrounding,
+  re-queued on transient failure) and sends them later. Expect clock skew
+  between device and server; order by the trace's structure, not by timestamps
+  alone.
+- **Keep a local rotating diagnostic log ring buffer on native clients** with an
+  explicit, user-initiated "Export / Copy Diagnostics" action in Settings
+  (containing recent structured logs, app version, OS/runtime metadata, and
+  deduplicated unhandled faults, scrubbed of tokens/secrets). Never phone home
+  crash logs or diagnostics silently without opt-in.
 - **The Next.js server hop counts too**: set `@vercel/otel`'s
   `propagateContextUrls` to our API, since by default it propagates only to
   Vercel URLs.

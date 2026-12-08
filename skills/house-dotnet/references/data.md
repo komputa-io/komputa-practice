@@ -42,6 +42,17 @@ db.Workouts.IgnoreQueryFilters(["SoftDelete"])                // the one reviewe
   specification library.
 - **Hold one run per (tenant, resource) with `pg_try_advisory_xact_lock(key)`
   around the unit of work.** A lock already held is a logged skip.
+- **Back offline-capable updates with Postgres `xmin` strong ETags**: expose
+  `xmin` (`uint` row version) as a strong quoted token (`"v:<xmin>"`), reject
+  weak `W/` `If-Match` headers with `400`, check the expected version before
+  writing and set EF Core `OriginalValue = expectedXmin` to catch mid-flight
+  races, and return `412 Precondition Failed` carrying `currentVersion` and
+  `currentRecord` on mismatch.
+- **Back offline-capable creates with request-hash-checked idempotency**: key
+  idempotency records by `(TenantId, Endpoint, Key)` storing a SHA-256 hash of
+  the canonical request payload plus cached response JSON; return `409 Conflict`
+  if the same key is reused with a different payload, and on a concurrent
+  Postgres unique violation (`23505`) re-read and replay the winning response.
 - **When a service first publishes a message, save an outbox entity in the same
   `SaveChangesAsync` and publish it from a hosted loop** (or the chosen bus's EF
   outbox).

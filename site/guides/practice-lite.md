@@ -46,7 +46,7 @@ cp -R /tmp/kp/starter/practice-lite/. .
 rm -rf /tmp/kp
 ```
 
-(If you already have a local clone of `komputa-practice`, copy its `starter/practice-lite/` directory directly into your repo root.)
+(If you already have a local clone of `komputa-practice`, copy its `starter/practice-lite/` directory directly into your repo root. `starter/practice-lite/` holds only the drop-in files and will not overwrite your project's `README.md`; if your repository already has an `AGENTS.md`, `CLAUDE.md`, `.gitattributes`, or `.claude/settings.json`, back them up or merge them instead of overwriting.)
 
 Update the build/test commands in `AGENTS.md`, customize `.claude/skills/deploy-app/SKILL.md`, and verify the guard live in Claude Code by asking:
 

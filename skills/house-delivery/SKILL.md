@@ -64,6 +64,48 @@ ADR.
   that runs no project code, and do not claim SLSA Build L3. Verify it at deploy
   where the platform can. An internal service needs this only when its client's
   contract asks for it.
+- **Smoke-check the deployed container on the changed path before handing back to
+  the operator.** Unit tests with mocked upstreams do not catch container
+  packaging gaps (missing runtime libraries, Linux `file://` URI behaviour) or
+  proxy/stream regressions. Run a read-only live smoke check against the newly
+  deployed image exercising every newly added or changed endpoint, sidecar, or
+  media stream segment before asking a human to test, and batch related fixes
+  into one rollout instead of restarting a live service mid-click.
+
+## Multi-platform client packaging
+
+- **Derive every client package version from the repo's single SemVer source**
+  (`house-architecture`). Inject it into Android manifests
+  (`ApplicationDisplayVersion` / monotonic `ApplicationVersion`), macOS bundle
+  manifests, Linux desktop entries, and native installer definitions from build
+  scripts — never hardcode a second `0.1.0` or `1.0.0` string in a packager
+  config.
+- **Redirect `NuGetLockFilePath` per RID during locked cross-RID single-file
+  publishes** (for example into a temporary work directory) when
+  `RestorePackagesWithLockFile=true` is enabled globally; otherwise cross-RID
+  publishes fail locked-mode validation.
+- **Preserve POSIX executable bits inside macOS `.app` ZIP archives** (for
+  example via ZipInfo external file attributes) so downloaded bundles launch
+  cleanly after extraction.
+- **Isolate commercial packager configs and licence keys from public OSS repos**:
+  keep portable archive scripts (`scripts/package-desktop.sh`) in the product
+  repo, and wrap commercial native installer tooling (such as AvaloniaUI Parcel)
+  in a separate private packager repo or isolated CI job.
+- **Tier clean-snapshot Windows VM verification to match its cost**: a clean
+  `dotnet publish -r win-x64` on Linux or macOS does not prove native DLL
+  resolution, installer scripts, or Windows rendering, but gating every routine
+  daytime publish on a shared Windows VM slows delivery. Run clean-VM smoke
+  verification (silent install/extract, `--smoke-exit-ms`, interactive
+  framebuffer screenshot, clean uninstall) as a **pre-release gate only when
+  Windows-specific surface changes** (installer/packager definitions, bundled
+  native DLLs, Windows OS hooks, rendering/DPI configuration, or .NET/Avalonia
+  upgrades), and cover routine releases with a **scheduled off-peak overnight
+  or weekly regression batch** that opens a tracked issue on failure
+  (`house-dotnet`).
+- **Refresh all client platform artefacts atomically**: rebuild and publish
+  mobile APKs, desktop portable archives, native installers, and the server's
+  SHA-256 downloads manifest together whenever shared client code or contracts
+  change, so desktop and mobile builds never drift out of sync.
 
 ## Credentials
 

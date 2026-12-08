@@ -233,6 +233,15 @@ else
   fail=$((fail + 1))
 fi
 
+# Regression check (#537): starter/practice-lite/ is copied directly into target repo roots,
+# so it must never contain a README.md that would overwrite the target project's README.md.
+if [[ ! -e $ROOT/starter/practice-lite/README.md ]]; then
+  pass=$((pass + 1))
+else
+  echo "FAIL [starter/practice-lite payload hygiene]: starter/practice-lite/README.md must not exist (keep docs in starter/README.md)" >&2
+  fail=$((fail + 1))
+fi
+
 if ((fail > 0)); then
   printf 'practice-lite-guard.test.sh: %d passed, %d failed\n' "$pass" "$fail" >&2
   exit 1

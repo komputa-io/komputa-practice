@@ -7,6 +7,7 @@
   {"query": "refactor this Server Action to parse its payload with zod 4 and return a plain Result instead of throwing an Error", "should_trigger": true},
   {"query": "npm install failed on a new dependency because its release is two days old and its postinstall script isn't approved", "should_trigger": true},
   {"query": "move the client component off fetch inside useEffect onto TanStack Query, and stop retrying 401 responses", "should_trigger": true},
+  {"query": "add a workspace-scoped IndexedDB offline mutation outbox with temp-ID remapping and a 412 conflict modal to our React 19 PWA", "should_trigger": true},
   {"query": "should order discount rules be duplicated in the browser client or kept strictly in the backend use cases?", "should_trigger": false},
   {"query": "what OTel histogram buckets, span error status rules, and absence alerts should our service use?", "should_trigger": false},
   {"query": "pin the Node container image by sha256 digest in CI and gate merges on a Trivy scan of package-lock.json", "should_trigger": false},
